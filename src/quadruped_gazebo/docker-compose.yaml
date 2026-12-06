@@ -64,11 +64,15 @@ services:
     # Sometimes needed for Gazebo + hardware accel
     privileged: true
 
+    # Build only what this container launches, like every other module. A
+    # workspace-wide build also compiled packages owned by other images
+    # (e.g. elevation_map_msgs, configured by the CUDA image against
+    # /usr/local numpy) and failed on their foreign CMake caches.
     command: >
       bash -lc "
         set -e;
         source /opt/ros/$${ROS_DISTRO}/setup.bash;
-        colcon build --symlink-install --packages-ignore localization monocular_depth depth_comparison;
+        colcon build --symlink-install --packages-up-to quadruped_gazebo;
         source /work/ws/install/setup.bash;
         ros2 launch $${LAUNCH_PKG} $${LAUNCH_FILE} $${LAUNCH_ARGS} localization_mode:=$${LOCALIZATION_MODE} use_sim_time:=$${USE_SIM_TIME}
       "
