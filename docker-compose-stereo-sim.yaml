@@ -6,11 +6,18 @@
 #   tmux attach -t quadruped_test_controller   # drive the robot
 #
 # Gazebo with the simulated ZED 2i rig on the textured benchmark world, the
-# gait controller, keyboard teleop and RViz. Depth for the downstream
-# pipeline (stereo_depth, Step 2) is not wired yet.
+# gait controller, keyboard teleop and RViz, plus the stereo depth path:
+#   /stereo/depth_gt/image_raw -> stereo_depth (ZED-like error model)
+#     -> /depth/{image_raw,confidence,camera_info} -> depth_image_proc
+#     -> /depth/points -> elevation_mapping_cupy
+# stereo_depth also scores its output against ground truth per range bin
+# (log every 10 s; JSON at STEREO_DEPTH_SUMMARY_PATH on `docker compose stop`).
 
 include:
   - path: src/quadruped_gazebo/docker-compose.yaml
   - path: src/rviz/docker-compose.yaml
   - path: src/quadruped_gait_controller/docker-compose.yaml
   - path: src/quadruped_test_controller/docker-compose.yaml
+  - path: src/stereo_depth/docker-compose.yaml
+  - path: src/dept_image_proc/docker-compose.yaml
+  - path: src/elevation_mapping_cupy_pkg/docker-compose.yaml
