@@ -45,15 +45,21 @@ services:
     network_mode: host
     ipc: host
 
-    command: |
-      bash -lc "
-        set -e;
-        source /opt/ros/jazzy/setup.bash;
-        cd /work/ws;
-        sudo chown -R "$$(id -u):$$(id -g)" /work/ws/build /work/ws/install /work/ws/log 2>/dev/null || true;
-        colcon build --symlink-install --packages-select elevation_map_msgs elevation_mapping_cupy simple_elevation_mapping_cupy;
-        source /work/ws/install/setup.bash;
-        ros2 launch simple_elevation_mapping_cupy elevation_mapping.launch.py \
+    # List form on purpose (see src/depth_comparison/docker-compose.yaml). The
+    # previous single-string `bash -lc "..."` form lost the launch arguments
+    # (its inner "$(id -u):..." quotes also ended the outer string early), so
+    # POINTCLOUD_TOPIC and USE_SIM_TIME were silently ignored and the node
+    # always read the launch default /depth_camera/points.
+    command:
+      - bash
+      - -lc
+      - |
+        set -e
+        source /opt/ros/jazzy/setup.bash
+        cd /work/ws
+        sudo chown -R "$$(id -u):$$(id -g)" /work/ws/build /work/ws/install /work/ws/log 2>/dev/null || true
+        colcon build --symlink-install --packages-select elevation_map_msgs elevation_mapping_cupy simple_elevation_mapping_cupy
+        source /work/ws/install/setup.bash
+        exec ros2 launch simple_elevation_mapping_cupy elevation_mapping.launch.py \
           input_pointcloud_topic:=$${POINTCLOUD_TOPIC} \
           use_sim_time:=$${USE_SIM_TIME}
-      "
