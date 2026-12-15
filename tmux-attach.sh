@@ -19,6 +19,7 @@ CONTAINERS=(
   elevation_mapping_cupy
   monocular_depth
   depth_comparison
+  stereo_depth
   localization
   lidar_odometry
   nav2_mppi_navigation

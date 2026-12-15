@@ -1,0 +1,62 @@
+version: "3.9"
+
+services:
+  stereo_depth:
+    image: stereo-depth:jazzy
+    container_name: stereo_depth
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        ROS_DISTRO: jazzy
+
+    environment:
+      # ROS
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+      - RMW_IMPLEMENTATION=${RMW_IMPLEMENTATION:-rmw_cyclonedds_cpp}
+      - USE_SIM_TIME=${USE_SIM_TIME:-true}
+      # gt_noise: Gazebo GT depth + ZED-like error model (optimistic)
+      # sgbm:     OpenCV SGBM on the rendered pair (pessimistic)
+      - STEREO_DEPTH_BACKEND=${STEREO_DEPTH_BACKEND:-gt_noise}
+      # Second backend scored side by side under /stereo_depth/<backend>/, or none
+      - STEREO_DEPTH_COMPARE_BACKEND=${STEREO_DEPTH_COMPARE_BACKEND:-none}
+      # ZED wrapper pub_downscale_factor equivalent (2: 1280x720 -> 640x360)
+      - STEREO_DEPTH_PUBLISH_DOWNSCALE=${STEREO_DEPTH_PUBLISH_DOWNSCALE:-2}
+      - STEREO_DEPTH_TARGET_FPS=${STEREO_DEPTH_TARGET_FPS:-0.0}
+      - STEREO_DEPTH_SEED=${STEREO_DEPTH_SEED:--1}
+      # Per-range-bin scoring against /stereo/depth_gt/image_raw
+      - STEREO_DEPTH_EVALUATE=${STEREO_DEPTH_EVALUATE:-true}
+      - STEREO_DEPTH_SUMMARY_PATH=${STEREO_DEPTH_SUMMARY_PATH:-/work/ws/build/stereo_depth/evaluation.json}
+
+    volumes:
+      # ROS 2 workspace
+      - ../..:/work/ws:rw
+
+    working_dir: /work/ws
+
+    # Host networking for seamless ROS 2 DDS discovery with the simulation
+    network_mode: host
+    ipc: host
+
+    # List form on purpose — see src/depth_comparison/docker-compose.yaml for
+    # why a single-string command would split the launch arguments onto their
+    # own lines and run `ros2 launch` bare. `exec` lets the evaluator receive
+    # SIGINT on `docker compose stop` and write its summary.
+    command:
+      - bash
+      - -lc
+      - |
+        set -e
+        source /opt/ros/$${ROS_DISTRO}/setup.bash
+        colcon build --symlink-install --packages-select stereo_depth
+        source /work/ws/install/setup.bash
+        exec ros2 launch stereo_depth stereo_depth.launch.py \
+          backend:=$${STEREO_DEPTH_BACKEND} \
+          compare_backend:=$${STEREO_DEPTH_COMPARE_BACKEND} \
+          publish_downscale:=$${STEREO_DEPTH_PUBLISH_DOWNSCALE} \
+          target_fps:=$${STEREO_DEPTH_TARGET_FPS} \
+          seed:=$${STEREO_DEPTH_SEED} \
+          evaluate:=$${STEREO_DEPTH_EVALUATE} \
+          summary_path:=$${STEREO_DEPTH_SUMMARY_PATH} \
+          use_sim_time:=$${USE_SIM_TIME}
+    stop_signal: SIGINT

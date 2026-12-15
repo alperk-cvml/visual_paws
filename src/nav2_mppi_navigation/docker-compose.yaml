@@ -21,6 +21,11 @@ services:
       - ODOM_FRAME=${ODOM_FRAME:-odom}
       - BASE_FRAME=${BASE_FRAME:-base_link}
       - OCCUPANCY_GRID_TOPIC=${OCCUPANCY_GRID_TOPIC:-/occupancy_grid}
+      # Odometry for MPPI speed feedback. /odom is the vehicle contract;
+      # ground_truth sim profiles set /odom_ground_truth.
+      - NAV2_ODOM_TOPIC=${NAV2_ODOM_TOPIC:-/odom}
+      # Collision monitor source; same cloud elevation mapping consumes.
+      - POINTCLOUD_TOPIC=${POINTCLOUD_TOPIC:-/depth/points}
       - USE_SIM_TIME=${USE_SIM_TIME:-true}
 
     volumes:
@@ -45,5 +50,7 @@ services:
           odom_frame:=$${ODOM_FRAME} \
           base_frame:=$${BASE_FRAME} \
           occupancy_grid_topic:=$${OCCUPANCY_GRID_TOPIC} \
+          odom_topic:=$${NAV2_ODOM_TOPIC} \
+          pointcloud_topic:=$${POINTCLOUD_TOPIC} \
           use_sim_time:=$${USE_SIM_TIME}
       "

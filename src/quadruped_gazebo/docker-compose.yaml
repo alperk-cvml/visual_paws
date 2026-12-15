@@ -18,8 +18,9 @@ services:
       - QT_QPA_PLATFORM=xcb
       - GZ_PARTITION=mechdog_sim
       - XAUTHORITY=/tmp/.docker.xauth
-        # - LIBGL_ALWAYS_SOFTWARE=1
-      - MESA_LOADER_DRIVER_OVERRIDE=llvmpipe
+      # No Mesa override: rendering (GUI and camera sensors) goes through
+      # GLX on the NVIDIA libraries the runtime's CDI spec injects. Check
+      # with `grep GL_RENDERER ~/.gz/rendering/ogre2.log` in the container.
       - WAYLAND_DISPLAY=""
       - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=all
@@ -64,11 +65,15 @@ services:
     # Sometimes needed for Gazebo + hardware accel
     privileged: true
 
+    # Build only what this container launches, like every other module. A
+    # workspace-wide build also compiled packages owned by other images
+    # (e.g. elevation_map_msgs, configured by the CUDA image against
+    # /usr/local numpy) and failed on their foreign CMake caches.
     command: >
       bash -lc "
         set -e;
         source /opt/ros/$${ROS_DISTRO}/setup.bash;
-        colcon build --symlink-install --packages-ignore localization monocular_depth depth_comparison;
+        colcon build --symlink-install --packages-up-to quadruped_gazebo;
         source /work/ws/install/setup.bash;
         ros2 launch $${LAUNCH_PKG} $${LAUNCH_FILE} $${LAUNCH_ARGS} localization_mode:=$${LOCALIZATION_MODE} use_sim_time:=$${USE_SIM_TIME}
       "
