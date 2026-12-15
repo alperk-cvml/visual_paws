@@ -18,8 +18,9 @@ services:
       - QT_QPA_PLATFORM=xcb
       - GZ_PARTITION=mechdog_sim
       - XAUTHORITY=/tmp/.docker.xauth
-        # - LIBGL_ALWAYS_SOFTWARE=1
-      - MESA_LOADER_DRIVER_OVERRIDE=llvmpipe
+      # No Mesa override: rendering (GUI and camera sensors) goes through
+      # GLX on the NVIDIA libraries the runtime's CDI spec injects. Check
+      # with `grep GL_RENDERER ~/.gz/rendering/ogre2.log` in the container.
       - WAYLAND_DISPLAY=""
       - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=all
