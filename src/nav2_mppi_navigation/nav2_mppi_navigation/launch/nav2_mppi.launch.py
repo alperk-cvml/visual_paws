@@ -39,6 +39,14 @@ def generate_launch_description():
     declare_occ_topic = DeclareLaunchArgument(
         'occupancy_grid_topic', default_value='/occupancy_grid',
         description='OccupancyGrid topic from elevation_mapping_cupy')
+    declare_odom_topic = DeclareLaunchArgument(
+        'odom_topic', default_value='/odom',
+        description='nav_msgs/Odometry for speed feedback (/odom is the '
+                    'vehicle contract; /odom_ground_truth in ground_truth sim)')
+    declare_pointcloud_topic = DeclareLaunchArgument(
+        'pointcloud_topic', default_value='/depth/points',
+        description='PointCloud2 the collision monitor watches; it gates '
+                    '/cmd_vel and stops the robot if this topic is silent')
 
     params_file = os.path.join(pkg_share, 'config', 'nav2_mppi_params.yaml')
     configured_params = ReplaceString(
@@ -49,6 +57,8 @@ def generate_launch_description():
             '<base_frame>': LaunchConfiguration('base_frame'),
             '<occupancy_grid_topic>': LaunchConfiguration(
                 'occupancy_grid_topic'),
+            '<odom_topic>': LaunchConfiguration('odom_topic'),
+            '<pointcloud_topic>': LaunchConfiguration('pointcloud_topic'),
         },
     )
 
@@ -72,5 +82,7 @@ def generate_launch_description():
         declare_odom_frame,
         declare_base_frame,
         declare_occ_topic,
+        declare_odom_topic,
+        declare_pointcloud_topic,
         nav2_launch,
     ])

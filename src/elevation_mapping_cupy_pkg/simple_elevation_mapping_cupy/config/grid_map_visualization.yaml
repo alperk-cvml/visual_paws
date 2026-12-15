@@ -4,12 +4,36 @@ grid_map_visualization:
     grid_map_topic: /elevation_mapping_node/elevation_map
     publish_rate: 10.0
 
+    # The ROS 2 grid_map_visualization publishes each visualization on a topic
+    # named after the visualization itself; a `topic:` key is ignored. The
+    # name `occupancy_grid` is therefore what puts the grid on /occupancy_grid,
+    # the topic Nav2's costmaps subscribe to (OCCUPANCY_GRID_TOPIC).
     grid_map_visualizations:
-      - occupancy_grid_layer
+      - occupancy_grid
 
-    occupancy_grid_layer:
+    occupancy_grid:
       type: occupancy_grid
-      topic: /occupancy_grid
       layer: traversability
-      data_min: 1.0
-      data_max: 0.0
+      # Inverted range: traversability >= data_min -> cost 0, <= data_max ->
+      # cost 100 (grid_map clamps; NaN -> -1 unknown), linear in between.
+      #
+      # The traversability layer is elevation_mapping_cupy's CNN filter
+      # (config/core/weights.dat, trained for ANYmal), exp(-k·|height
+      # gradients|): it never reaches 0. Its response to a height step,
+      # computed offline from the weights (resolution-independent):
+      #   step  1 cm 0.89 | 2 cm 0.79 | 3 cm 0.71 | 5 cm 0.56 | 8 cm 0.39
+      #         10 cm 0.31 | 20 cm 0.10 | 30 cm 0.03
+      # and to a plane slope at the 0.10 m map resolution:
+      #   5° 0.67 | 10° 0.45 | 15° 0.29
+      # With the old full range (1.0 -> 0.0) a 30 cm wall became cost 97,
+      # below Nav2's lethal threshold (100), so obstacles were never lethal.
+      #
+      # Spot Micro's trot lifts the feet 20 mm, so:
+      #   <= ~1.5 cm step (t >= 0.85)   free: ground roughness, depth noise
+      #   2-4 cm (t 0.79-0.63)          graded cost: avoid if there's a way round
+      #   >= ~5 cm step (t <= 0.55)     lethal: hard rocks/rubble, ditches, walls
+      # A 5° slope (easy lane) lands at cost ~60; 10° and steeper are lethal.
+      # Nav2 must read the grid with trinary_costmap: false to keep the graded
+      # costs (nav2_mppi_params.yaml).
+      data_min: 0.85
+      data_max: 0.55
