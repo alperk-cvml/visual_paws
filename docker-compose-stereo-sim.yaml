@@ -12,12 +12,20 @@
 #     -> /depth/points -> elevation_mapping_cupy
 # stereo_depth also scores its output against ground truth per range bin
 # (log every 10 s; JSON at STEREO_DEPTH_SUMMARY_PATH on `docker compose stop`).
+#
+# Localization is leg-kinematics odometry, not ground truth
+# (LOCALIZATION_MODE=lko in stereo-sim.env): quadruped_leg_odometry turns
+# /joint_states + /imu/data into /odom_lko and owns odom->base_link; Gazebo
+# keeps the static map->odom and publishes /odom_ground_truth as a topic only,
+# for comparison. LKO drift therefore shows up in the elevation map.
 
 include:
   - path: src/quadruped_gazebo/docker-compose.yaml
   - path: src/rviz/docker-compose.yaml
   - path: src/quadruped_gait_controller/docker-compose.yaml
   - path: src/quadruped_test_controller/docker-compose.yaml
+  # Localization: /joint_states + /imu/data -> /odom_lko + odom->base_link.
+  - path: src/quadruped_leg_odometry/docker-compose.yaml
   - path: src/stereo_depth/docker-compose.yaml
   - path: src/dept_image_proc/docker-compose.yaml
   - path: src/elevation_mapping_cupy_pkg/docker-compose.yaml

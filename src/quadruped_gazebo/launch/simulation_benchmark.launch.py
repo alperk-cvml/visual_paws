@@ -103,7 +103,7 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument(
                 "localization_mode",
                 default_value="ground_truth",
-                choices=["ground_truth", "slam"],
+                choices=["ground_truth", "lko", "slam"],
             ),
             DeclareLaunchArgument("camera_mast_height", default_value="0.0"),
             DeclareLaunchArgument(

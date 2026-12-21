@@ -12,8 +12,9 @@ def generate_launch_description():
         DeclareLaunchArgument('odom_topic', default_value='/odom_lko'),
         DeclareLaunchArgument(
             'publish_tf', default_value='false',
-            description='Publish odom->base_link. Only for standalone debugging '
-                        'when no EKF or ground-truth node owns the edge.'),
+            description='Publish odom->base_link. Only when no EKF or '
+                        'ground-truth node owns the edge: Gazebo '
+                        'localization_mode:=lko, or standalone debugging.'),
         Node(
             package='quadruped_leg_odometry',
             executable='leg_odometry',

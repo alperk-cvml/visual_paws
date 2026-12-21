@@ -19,7 +19,8 @@ services:
       - JOINT_STATES_TOPIC=${JOINT_STATES_TOPIC:-/joint_states}
       - IMU_TOPIC=${IMU_TOPIC:-/imu/data}
       - ODOM_LKO_TOPIC=${ODOM_LKO_TOPIC:-/odom_lko}
-      # odom->base_link belongs to the EKF / ground-truth publisher.
+      # odom->base_link belongs to the EKF / ground-truth publisher; profiles
+      # running Gazebo with LOCALIZATION_MODE=lko set this true.
       - LKO_PUBLISH_TF=${LKO_PUBLISH_TF:-false}
 
     volumes:

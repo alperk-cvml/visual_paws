@@ -54,7 +54,7 @@ docker compose --env-file stereo-sim.env \
 tmux attach -t quadruped_test_controller   # W/A/S/D move/strafe, Q/E rotate, ESC quit
 ```
 
-This starts Gazebo with the simulated ZED 2i on the textured `v0_geometry` benchmark, plus the gait controller, keyboard teleop, RViz and the depth path:
+This starts Gazebo with the simulated ZED 2i on the textured `v0_geometry` benchmark, plus the gait controller, keyboard teleop, leg odometry, RViz and the depth path. Localization is leg-kinematics odometry: `quadruped_leg_odometry` owns `odom→base_link` and publishes `/odom_lko`, while Gazebo publishes only a static `map→odom` and `/odom_ground_truth` for comparison (`LOCALIZATION_MODE=lko`).
 
 ```
 /stereo/depth_gt/image_raw ─→ stereo_depth ─→ /depth/{image_raw,confidence,camera_info}
@@ -70,6 +70,7 @@ Useful switches in `stereo-sim.env`:
 | `STEREO_DEPTH_COMPARE_BACKEND` | `none` | Score a second backend side by side under `/stereo_depth/<backend>/` |
 | `STEREO_DEPTH_EVALUATE` | `false` | Per-range-bin error table every 10 s; JSON written to `build/stereo_depth/evaluation.json` on `docker compose stop` |
 | `STEREO_DEPTH_PUBLISH_DOWNSCALE` | `2` | 1280×720 → 640×360 depth, like the ZED wrapper's downscale factor |
+| `LOCALIZATION_MODE` | `lko` | `lko`: leg odometry owns `odom→base_link`. Set `ground_truth` (and `LKO_PUBLISH_TF=false`) for drift-free Gazebo poses |
 
 See [`src/stereo_depth/README.md`](src/stereo_depth/README.md) for the error model and measured results.
 

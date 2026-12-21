@@ -26,7 +26,8 @@ drifts — this is odometry, not localization.
 
 TF: this node does NOT publish odom→base_link by default. That edge belongs
 to the robot_localization EKF (or the sim ground-truth publisher). Enable
-publish_tf only for standalone debugging when nothing else owns the edge.
+publish_tf only when nothing else owns the edge: the Gazebo
+LOCALIZATION_MODE=lko profiles (stereo-sim) or standalone debugging.
 """
 
 import numpy as np
@@ -68,6 +69,11 @@ class LegOdometryNode(Node):
         self.declare_parameter('drift_per_metre', 0.05)
         self.declare_parameter('drift_per_radian', 0.05)
         self.declare_parameter('imu_attitude_gain', 0.5)
+        # Start the pose at the body's height above the ground (lowest foot
+        # along gravity, minus the foot radius) instead of z = 0, so a map
+        # built in odom puts the ground at z ≈ 0, as ground truth does.
+        self.declare_parameter('init_height_from_feet', True)
+        self.declare_parameter('foot_radius', 0.015)  # URDF foot_radius
 
         p = self.get_parameter
         self._odom_frame = p('odom_frame').value
@@ -79,6 +85,8 @@ class LegOdometryNode(Node):
         self._sigma_w = float(p('twist_angular_stddev').value)
         self._drift_per_m = float(p('drift_per_metre').value)
         self._drift_per_rad = float(p('drift_per_radian').value)
+        self._init_height = bool(p('init_height_from_feet').value)
+        self._foot_radius = float(p('foot_radius').value)
 
         # ── State ────────────────────────────────────────────────────────
         self._attitude = ComplementaryAttitude(
@@ -201,6 +209,12 @@ class LegOdometryNode(Node):
         heights = {leg: (r_ob @ foot_pos[leg])[2] for leg in LEGS}
         floor = min(heights.values())
         stance = [leg for leg in LEGS if heights[leg] - floor < self._stance_band]
+
+        if self._init_height:
+            # Once, from kinematics alone: valid even while the spawned robot
+            # is still settling, because the legs already hold the stand pose.
+            self._pos[2] = -floor + self._foot_radius
+            self._init_height = False
 
         v_body = body_velocity_from_stance(
             [foot_pos[leg] for leg in stance],

@@ -17,7 +17,9 @@ from sensor_msgs.msg import Imu, JointState  # noqa: E402
 
 from quadruped_kinematics import stand_joint_angles                # noqa: E402
 from quadruped_leg_odometry.imu_attitude import GRAVITY          # noqa: E402
-from quadruped_leg_odometry.kinematics import JOINT_NAMES, LEGS  # noqa: E402
+from quadruped_leg_odometry.kinematics import (  # noqa: E402
+    JOINT_NAMES, LEGS, leg_fk,
+)
 from quadruped_leg_odometry.leg_odometry_node import LegOdometryNode  # noqa: E402
 
 STAND_ALL = stand_joint_angles(0.17)
@@ -67,7 +69,15 @@ def test_node_publishes_odom_lko():
         # Standing still → near-zero twist and negligible integrated motion.
         twist = last.twist.twist
         assert math.hypot(twist.linear.x, twist.linear.y, twist.linear.z) < 1e-6
+        # z starts at the body height above ground (init_height_from_feet):
+        # lowest foot centre below base_link, plus the 15 mm foot radius.
+        expected_z = -min(
+            leg_fk(STAND_ALL[3 * i:3 * i + 3], leg)[0][2]
+            for i, leg in enumerate(LEGS)) + 0.015
         pos = last.pose.pose.position
-        assert math.hypot(pos.x, pos.y, pos.z) < 1e-3
+        assert math.hypot(pos.x, pos.y) < 1e-3
+        assert abs(pos.z - expected_z) < 1e-3
+        assert all(abs(m.pose.pose.position.z - expected_z) < 1e-3
+                   for m in received)
     finally:
         rclpy.shutdown()

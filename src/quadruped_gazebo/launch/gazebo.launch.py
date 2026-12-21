@@ -65,9 +65,11 @@ def generate_launch_description():
     declare_localization_mode = DeclareLaunchArgument(
         "localization_mode",
         default_value="ground_truth",
-        choices=["ground_truth", "slam"],
+        choices=["ground_truth", "lko", "slam"],
         description=(
             "ground_truth publishes map->odom and odom->base_link; "
+            "lko publishes map->odom only, leaving odom->base_link to "
+            "quadruped_leg_odometry (publish_tf:=true); "
             "slam publishes only /odom_ground_truth for the localization EKFs"
         ),
     )
@@ -200,8 +202,9 @@ def generate_launch_description():
     )
 
     # Gazebo supplies continuous ground-truth odometry. In ground_truth mode
-    # this node also owns odom->base_link. In slam mode only the odometry topic
-    # is published, leaving that TF to the local EKF.
+    # this node also owns odom->base_link. In lko and slam modes only the
+    # odometry topic is published (still useful as a reference), leaving that
+    # TF to leg odometry or the local EKF.
     ground_truth_odometry = Node(
         package="quadruped_gazebo",
         executable="gazebo_ground_truth_odometry.py",
@@ -219,7 +222,9 @@ def generate_launch_description():
         }],
     )
 
-    # Phase 1 global frame. The global EKF owns map->odom in slam mode.
+    # Phase 1 global frame (fake localisation, also in lko mode: nothing
+    # corrects leg-odometry drift there). The global EKF owns map->odom in
+    # slam mode.
     map_tf = Node(
         package="tf2_ros",
         executable="static_transform_publisher",
@@ -228,7 +233,7 @@ def generate_launch_description():
         output="screen",
         condition=IfCondition(PythonExpression([
             "'", LaunchConfiguration("localization_mode"),
-            "' == 'ground_truth'",
+            "' in ('ground_truth', 'lko')",
         ])),
     )
 

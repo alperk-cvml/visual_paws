@@ -30,8 +30,15 @@ Leg-kinematics + IMU odometry (**LKO**). One module, two sub-components:
 | `/odom_lko` | `nav_msgs/Odometry` | out (`odom` → `base_link`, twist in `base_link`) |
 
 - **No TF by default.** `odom→base_link` belongs to the robot_localization EKF
-  (or the sim ground-truth publisher). `publish_tf:=true` is for standalone
-  debugging only — never alongside another publisher of the same edge.
+  (or the sim ground-truth publisher). `publish_tf:=true` is for when nothing
+  else owns the edge — Gazebo's `localization_mode:=lko` (the stereo-sim
+  profiles) or standalone debugging — never alongside another publisher of
+  the same edge.
+- **Pose starts at the body's height above the ground**
+  (`init_height_from_feet`, default true): z is set once, from the first
+  joint state, to the lowest foot's depth along gravity plus `foot_radius`
+  (0.015 m, URDF). A map built in `odom` then has the ground at z ≈ 0, like
+  ground truth. Set it false to start at z = 0.
 - **Covariances are meaningful.** Twist covariance is the per-sample estimate
   (inflated ×100 when fewer than two feet are in stance, where the lever arm
   is unobservable). Pose covariance grows with traveled distance and turned
@@ -51,6 +58,11 @@ ros2 launch quadruped_leg_odometry leg_odometry.launch.py publish_tf:=true
 
 Environment variables (compose): `USE_SIM_TIME`, `JOINT_STATES_TOPIC`,
 `IMU_TOPIC`, `ODOM_LKO_TOPIC`, `LKO_PUBLISH_TF`.
+
+Gazebo with LKO as the localization (stereo-sim profiles):
+`LOCALIZATION_MODE=lko` makes Gazebo publish only the static `map→odom` plus
+`/odom_ground_truth` (topic, no TF), and `LKO_PUBLISH_TF=true` hands
+`odom→base_link` to this node.
 
 ## Validation against ground truth (sim)
 

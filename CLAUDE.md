@@ -80,7 +80,7 @@ docker compose --env-file stereo-sim.env \
 tmux attach -t quadruped_test_controller   # drive it
 ```
 
-Publishes `/stereo/{left,right}/image_rect`, `/stereo/depth_gt/image_raw`, their `camera_info`, and `/stereo/imu/data`. `stereo_depth` turns the GT depth into ZED-like `/depth/*`, `depth_image_proc` makes `/depth/points`, and elevation mapping consumes it. The evaluator logs a per-range-bin error table every 10 s and writes `build/stereo_depth/evaluation.json` on `docker compose stop`. Set `STEREO_DEPTH_COMPARE_BACKEND=sgbm` to score SGBM alongside.
+Publishes `/stereo/{left,right}/image_rect`, `/stereo/depth_gt/image_raw`, their `camera_info`, and `/stereo/imu/data`. `stereo_depth` turns the GT depth into ZED-like `/depth/*`, `depth_image_proc` makes `/depth/points`, and elevation mapping consumes it. The evaluator logs a per-range-bin error table every 10 s and writes `build/stereo_depth/evaluation.json` on `docker compose stop`. Set `STEREO_DEPTH_COMPARE_BACKEND=sgbm` to score SGBM alongside. Localization is leg-kinematics odometry, not ground truth: `LOCALIZATION_MODE=lko` makes Gazebo publish only the static `map→odom` (plus `/odom_ground_truth` as a topic, for comparison), and `quadruped_leg_odometry` (`LKO_PUBLISH_TF=true`) owns `odom→base_link` and `/odom_lko`, which Nav2 reads in the `-nav` profile. LKO drift therefore reaches the elevation map.
 
 **Scanned world** (a phone scan of a real environment instead of the benchmark; overlay for either stereo compose file):
 ```bash
@@ -596,7 +596,7 @@ Exceptions: a container that mounts the workspace `:ro` and never runs `colcon b
 | Variable | Value | Purpose |
 |---|---|---|
 | `USE_SIM_TIME` | `false` | Wall-clock timestamps (no `/clock` topic) |
-| `LOCALIZATION_MODE` | `offline_video` | ORB-SLAM3 owns `map→base_link` directly |
+| `LOCALIZATION_MODE` | `offline_video` | ORB-SLAM3 owns `map→base_link` directly (Gazebo's own modes: `ground_truth`, `lko`, `slam`) |
 | `MODE` | `RGBD` | ORB-SLAM3 tracking mode |
 | `ENABLE_VIEWER` | `true` | ORB-SLAM3 Pangolin viewer |
 | `VIDEO_PATH` | `/work/ws/videos/INPUT.MOV` | Input video file path |
