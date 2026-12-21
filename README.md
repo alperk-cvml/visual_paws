@@ -84,7 +84,34 @@ This is the same stack plus `nav2_mppi_navigation`. Nav2 reads the graded traver
 
 The full stack is slow on a desktop: Gazebo ran at about 0.2× real time with everything running (measured 2026-12-14). The likely cost is physics on the 131k-triangle terrain mesh, not rendering.
 
-### 4. Monitor and interact (tmux)
+### 4. Walk a scanned environment
+
+A phone scan of a real home or office can replace the benchmark world. Copy the scan, a binary PLY triangle mesh in metres, to `scans/house.ply`. `scans/` is gitignored, because scans of homes are private. Then add the `scan-world.env` overlay to either stereo profile:
+
+```bash
+docker compose --env-file stereo-sim.env --env-file scan-world.env \
+  -f docker-compose-stereo-sim.yaml up -d --build
+```
+
+On first launch `scan_world.launch.py` turns the scan into a world under `scans/worlds/house/`. This takes about 1.5 min for a 1M-triangle scan, and later launches reuse it until the scan or its options change. The conversion does this:
+
+- Rotates the scan to z-up and aligns its walls with x and y.
+- Removes small floating fragments.
+- Levels the floor that scan drift left uneven, so a 10 cm drift step becomes flat floor.
+- Bakes the vertex colours into materials, and fills uncoloured patches with procedural texture so stereo has something to match.
+- Builds a flat ground plane plus a decimated collision mesh for physics.
+- Picks a spawn point with the most free floor around it.
+
+Open `scans/worlds/house/preview.png` and `manifest.json` after the first run. The manifest's `low_bumps` lists isolated 3–15 cm geometry on the floor, which the gait cannot step over (it lifts its feet 20 mm). Some of these are drift artifacts; others are real objects. To press one flat, add its box to `scans/house.yaml`, next to the scan:
+
+```yaml
+flatten_regions:
+  - [-1.61, -4.13, -1.05, -3.57]   # [x0, y0, x1, y1] in the generated world
+```
+
+The same options work offline with `src/quadruped_gazebo/scripts/generate_scan_world.py` (`--help` lists them). Phone scans rarely capture the ceiling, so the sky shows through it and through other unscanned holes.
+
+### 5. Monitor and interact (tmux)
 
 `tmux-attach.sh` opens one tmux session per running container:
 
@@ -105,6 +132,7 @@ Each entry point pairs a compose file with an env file. The env file is the sing
 |---|---|---|
 | `docker-compose-stereo-sim.yaml` | `stereo-sim.env` | ZED 2i sim rig → simulated ZED depth → elevation map |
 | `docker-compose-stereo-sim-nav.yaml` | `stereo-sim.env` | The above plus Nav2 + MPPI |
+| either stereo compose file | `stereo-sim.env` + `scan-world.env` | The same stacks in a world generated from a scanned mesh (`scans/`, gitignored) |
 | `docker-compose-simulation-benchmark.yaml` | `simulation-benchmark.env` | Deterministic `v0_geometry` world with the mono rig and Gazebo GT depth |
 | `docker-compose.yaml` | none (or `offline-video.env`) | Root stack with Gazebo defaults (mono rig; also runs `monocular_depth`) |
 | `docker-compose-camera-pipeline.yaml` | `offline-video.env` | Monocular, on hold: recorded video → depth → SLAM → elevation map, no Gazebo |

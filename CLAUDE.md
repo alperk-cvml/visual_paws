@@ -82,6 +82,14 @@ tmux attach -t quadruped_test_controller   # drive it
 
 Publishes `/stereo/{left,right}/image_rect`, `/stereo/depth_gt/image_raw`, their `camera_info`, and `/stereo/imu/data`. `stereo_depth` turns the GT depth into ZED-like `/depth/*`, `depth_image_proc` makes `/depth/points`, and elevation mapping consumes it. The evaluator logs a per-range-bin error table every 10 s and writes `build/stereo_depth/evaluation.json` on `docker compose stop`. Set `STEREO_DEPTH_COMPARE_BACKEND=sgbm` to score SGBM alongside.
 
+**Scanned world** (a phone scan of a real environment instead of the benchmark; overlay for either stereo compose file):
+```bash
+docker compose --env-file stereo-sim.env --env-file scan-world.env \
+  -f docker-compose-stereo-sim.yaml up -d --build
+```
+
+Reads `scans/house.ply` (binary PLY, metres; `scans/` is gitignored because scans of homes are private) and generates the world under `scans/worlds/house/` on first launch, then reuses it while the scan and options are unchanged. Per-scan options live next to the scan in `scans/<name>.yaml`; launch arguments override them. Check `manifest.json`'s `low_bumps` and `preview.png` after generating: isolated 3–15 cm floor geometry blocks the 20 mm-clearance gait, and drift artifacts look the same as real objects, so flattening one (`flatten_regions`) is a manual decision.
+
 **Depth scale probe** (Alternative 1 — live ground-plane scale estimate against the production Metric3D node):
 ```bash
 docker compose --env-file depth-scale-probe.env \
@@ -455,6 +463,7 @@ Gait Controller (Phase 1–2) / RL Policy (Phase 3)
 - `src/quadruped_gazebo/config/ros2_control.yaml` — JointGroupPositionController mapping for all 12 joints.
 - `src/quadruped_gazebo/launch/gazebo.launch.py` — Spawns robot, loads controllers, starts ROS-Gazebo bridges (both rigs' topics; the unused rig is silent).
 - `src/quadruped_gazebo/quadruped_gazebo/benchmark_generator.py` — Deterministic benchmark worlds from `config/benchmarks/*.yaml`: terrain mesh, obstacles, and seeded procedural textures (`textures:` block; launch override `textures:=config|true|false`).
+- `src/quadruped_gazebo/quadruped_gazebo/scan_world.py` — Gazebo world from a scanned PLY mesh (`scan_world.launch.py` generates and caches it; `scripts/generate_scan_world.py` is the CLI). Gazebo cannot load PLY or vertex colours, so the output is OBJ with one material per palette colour. Floor levelling uses a height map per scan chunk (scanners write the mesh in chunks with seam-duplicated vertices, and drift differs between chunks), then snaps the floor to z = 0. Physics uses a flat ground box plus a decimated mesh of everything 3 cm–1 m above the floor; that collision OBJ must carry vertex normals, or DART drops the shape and gz-sim segfaults. Material colours are written as sRGB because Gazebo's ogre2 cameras apply no gamma; linear values rendered dark and oversaturated. Validated 2026-12-15 on a 1.1M-triangle home scan: floor RMS 61 → 6 mm, and the robot trotted through a doorway and over a former 10 cm drift step at ≤ 2.5° roll/pitch.
 - `src/video_camera_sim/` — Plays pre-recorded video files as `/camera/image_raw` + `/camera/camera_info` for offline testing of perception and localization pipelines. Configurable FPS, loop, and camera intrinsics.
 - `src/monocular_depth/` — (Phase 2) Metric3D V2 inference node — the production depth source. Intrinsics-conditioned, so it needs CameraInfo and drops frames until one arrives. TensorRT FP16 export for Jetson is still to come.
 - `src/depth_comparison/` — Runs N depth backends on the *same* RGB frame and publishes one metric depth image + point cloud per model under `/depth_compare/<key>/`. Backends: Gazebo depth sensor (relay reference), Depth Anything V2 (VKITTI + Hypersim checkpoints), Metric3D V2. Add a model by implementing `DepthBackend` and registering it in `backends/__init__.py`. Shares the repo-root `compat/mmcv/` shim (a deliberate mmengine-backed stand-in for Metric3D's mmcv 1.x imports) with `monocular_depth`; both images therefore build from the repository root, not their own directory.

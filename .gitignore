@@ -7,3 +7,7 @@ src/*/*/__pycache__
 videos/*.MOV
 *_history_*/
 DEPTH_SCALE_DIAGNOSIS.md
+
+# Scanned environments (e.g. phone scans of private homes) and worlds made
+# from them stay local; only the generator is versioned.
+scans/

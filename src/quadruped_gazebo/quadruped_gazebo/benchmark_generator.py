@@ -342,26 +342,43 @@ def _write_textures(
 
     paths: dict[str, Path] = {}
     for name, base_color in SURFACE_COLORS.items():
-        rng = np.random.default_rng(
-            _feature_rng(seed, f"texture_{name}").getrandbits(63)
+        pixels = noise_texture(
+            _feature_rng(seed, f"texture_{name}").getrandbits(63),
+            base_color,
+            resolution,
+            contrast,
         )
-        white = rng.standard_normal((resolution, resolution))
-        freq_y = np.fft.fftfreq(resolution)[:, None]
-        freq_x = np.fft.rfftfreq(resolution)[None, :]
-        radius = np.hypot(freq_x, freq_y)
-        radius[0, 0] = 1.0
-        spectrum = np.fft.rfft2(white) / radius
-        spectrum[0, 0] = 0.0
-        multiscale = np.fft.irfft2(spectrum, s=white.shape)
-        field = 0.7 * multiscale / multiscale.std() + 0.3 * white / white.std()
-        field /= field.std()
-        shade = np.clip(1.0 + contrast * field, 0.05, 2.0)
-        rgb = np.asarray(base_color)[None, None, :] * shade[..., None]
-        pixels = np.clip(np.rint(rgb * 255.0), 0, 255).astype(np.uint8)
         path = texture_dir / f"{name}.png"
         Image.fromarray(pixels, mode="RGB").save(path, compress_level=6)
         paths[name] = path
     return paths
+
+
+def noise_texture(
+    seed: int,
+    base_color: tuple[float, float, float],
+    resolution: int,
+    contrast: float,
+) -> np.ndarray:
+    """Seeded, tileable RGB albedo (uint8, resolution x resolution x 3).
+
+    1/f-filtered noise plus a white-noise share, scaled around
+    ``base_color`` (0..1); see ``_write_textures`` for why this pattern.
+    """
+    rng = np.random.default_rng(seed)
+    white = rng.standard_normal((resolution, resolution))
+    freq_y = np.fft.fftfreq(resolution)[:, None]
+    freq_x = np.fft.rfftfreq(resolution)[None, :]
+    radius = np.hypot(freq_x, freq_y)
+    radius[0, 0] = 1.0
+    spectrum = np.fft.rfft2(white) / radius
+    spectrum[0, 0] = 0.0
+    multiscale = np.fft.irfft2(spectrum, s=white.shape)
+    field = 0.7 * multiscale / multiscale.std() + 0.3 * white / white.std()
+    field /= field.std()
+    shade = np.clip(1.0 + contrast * field, 0.05, 2.0)
+    rgb = np.asarray(base_color)[None, None, :] * shade[..., None]
+    return np.clip(np.rint(rgb * 255.0), 0, 255).astype(np.uint8)
 
 
 def _set_material(
