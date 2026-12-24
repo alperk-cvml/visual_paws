@@ -4,6 +4,10 @@ A modular ROS 2 navigation stack for a 12-DOF quadruped that sees primarily thro
 
 Built on ROS 2 Jazzy · Gazebo Harmonic · CycloneDDS · Docker · NVIDIA CUDA. Target hardware: NVIDIA Jetson Orin Nano / NX (JetPack 6.x).
 
+![Robot walking through a scanned-world doorway while the elevation map builds live](https://github.com/alperk-cvml/visual_paws/releases/download/v0.3/first-walk-clip.gif)
+
+*Gazebo stage generated from a phone-scanned room, leg-odometry localization, live elevation mapping (RViz, left) alongside the sim (right). Hosted as a [release asset](https://github.com/alperk-cvml/visual_paws/releases/tag/v0.3) rather than committed to the repo, to keep git history free of large binaries.*
+
 ## Status
 
 **Phase 2: switching perception to stereo.**
