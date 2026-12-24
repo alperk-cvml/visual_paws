@@ -53,9 +53,11 @@ from scipy.spatial import cKDTree
 from quadruped_gazebo.benchmark_generator import noise_texture
 
 
-GENERATOR_VERSION = 5
+GENERATOR_VERSION = 6
 
 DEFAULT_OPTIONS: dict[str, Any] = {
+    # Seconds per physics step.
+    "physics_step_size": 0.001,
     # Axis the scan treats as up: "y" (most phone scanners, glTF) or "z".
     "up_axis": "y",
     # Rotate about z so the dominant wall direction lies on x / y.
@@ -71,6 +73,8 @@ DEFAULT_OPTIONS: dict[str, Any] = {
     # Vertices on upward faces within this distance of the levelled floor
     # are snapped onto it (m).
     "floor_snap": 0.04,
+    # Visual mesh clustering cell size (m). Zero retains the scanned mesh.
+    "visual_cell": 0.0,
     # Collision mesh: faces entirely below floor_clearance are floor (the
     # ground box covers them); faces entirely above collision_max_height are
     # out of the robot's reach.
@@ -443,8 +447,8 @@ def _compact(vertices: np.ndarray, faces: np.ndarray):
 
 def _cluster_decimate(
     vertices: np.ndarray, faces: np.ndarray, cell: float
-) -> tuple[np.ndarray, np.ndarray]:
-    """Vertex-clustering decimation: merge vertices per ``cell`` voxel."""
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Merge vertices per voxel and return the surviving source face indices."""
     _, cluster = np.unique(
         np.floor(vertices / cell).astype(np.int64), axis=0, return_inverse=True
     )
@@ -462,9 +466,10 @@ def _cluster_decimate(
     merged = merged[keep]
     # Drop duplicates, regardless of winding.
     _, first = np.unique(np.sort(merged, axis=1), axis=0, return_index=True)
-    merged = merged[np.sort(first)]
+    first = np.sort(first)
+    merged = merged[first]
     used, remapped = _compact(centers, merged)
-    return centers[used], remapped
+    return centers[used], remapped, np.flatnonzero(keep)[first]
 
 
 # ── Colour ───────────────────────────────────────────────────────────────
@@ -745,14 +750,16 @@ def _build_world_sdf(
     ground_visual: Path,
     ground_texture: Path,
     bounds: np.ndarray,
+    physics_step_size: float,
 ) -> ET.Element:
     sdf = ET.Element("sdf", {"version": "1.10"})
     world = ET.SubElement(sdf, "world", {"name": name})
 
-    physics = ET.SubElement(world, "physics", {"name": "1ms", "type": "ignored"})
-    _text(physics, "max_step_size", "0.001")
+    step_name = f"{physics_step_size * 1000:g}ms"
+    physics = ET.SubElement(world, "physics", {"name": step_name, "type": "ignored"})
+    _text(physics, "max_step_size", str(physics_step_size))
     _text(physics, "real_time_factor", "1.0")
-    _text(physics, "real_time_update_rate", "1000")
+    _text(physics, "real_time_update_rate", f"{1 / physics_step_size:g}")
     _text(ET.SubElement(physics, "dart"), "collision_detector", "bullet")
     for filename, plugin in (
         ("gz-sim-physics-system", "gz::sim::systems::Physics"),
@@ -886,6 +893,12 @@ def resolve_options(
             if key not in options:
                 raise ScanError(f"unknown option {key!r}")
             options[key] = value
+    step = options["physics_step_size"]
+    if type(step) not in (int, float) or not math.isfinite(step) or step <= 0:
+        raise ScanError("physics_step_size must be a finite positive duration in seconds")
+    visual_cell = options["visual_cell"]
+    if not isinstance(visual_cell, (float, int)) or not math.isfinite(visual_cell) or visual_cell < 0:
+        raise ScanError("visual_cell must be a finite non-negative distance in metres")
     return options
 
 
@@ -978,10 +991,18 @@ def generate_scan_world(
     solid = (z.max(axis=1) >= float(options["floor_clearance"])) & (
         z.min(axis=1) <= float(options["collision_max_height"])
     )
-    collision_vertices, collision_faces = _cluster_decimate(
+    collision_vertices, collision_faces, _ = _cluster_decimate(
         vertices, faces[solid], float(options["collision_cell"])
     )
-    report["visual_faces"] = len(faces)
+    visual_vertices, visual_faces = vertices, faces
+    if options["visual_cell"] > 0:
+        visual_vertices, visual_faces, source_faces = _cluster_decimate(
+            vertices, faces, options["visual_cell"]
+        )
+        if not len(visual_faces):
+            raise ScanError("visual_cell collapsed the whole visual mesh; choose a smaller cell")
+        labels = labels[source_faces]
+    report["visual_faces"] = len(visual_faces)
     report["collision_faces"] = len(collision_faces)
 
     # Spawn.
@@ -1003,7 +1024,8 @@ def generate_scan_world(
     # stage, so the scan's sRGB values go into the MTL as they are
     # (converting to linear rendered visibly darker and oversaturated).
     _write_visual_obj(
-        visual_path, vertices, _vertex_normals(vertices, faces), faces, labels, palette
+        visual_path, visual_vertices, _vertex_normals(visual_vertices, visual_faces),
+        visual_faces, labels, palette
     )
     _write_collision_obj(collision_path, collision_vertices, collision_faces)
     _write_ground_obj(ground_path, bounds, -0.003, tile=2.0)
@@ -1011,7 +1033,10 @@ def generate_scan_world(
         noise_texture(int(options["seed"]) + 7, FLOOR_COLOR, 1024, 0.45)
     ).save(texture_path, compress_level=6)
     world_name = "scan_" + "".join(ch if ch.isalnum() else "_" for ch in scan_path.stem)
-    world = _build_world_sdf(world_name, visual_path, collision_path, ground_path, texture_path, bounds)
+    world = _build_world_sdf(
+        world_name, visual_path, collision_path, ground_path, texture_path, bounds,
+        options["physics_step_size"],
+    )
     ET.indent(world, space="  ")
     ET.ElementTree(world).write(world_path, encoding="utf-8", xml_declaration=True)
     preview_path = output / "preview.png"

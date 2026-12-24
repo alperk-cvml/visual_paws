@@ -199,6 +199,19 @@ def test_world_references_existing_files(world) -> None:
     assert {m.get("name") for m in root.iter("model")} == {"ground", "scan"}
 
 
+def test_visual_decimation_keeps_materials_and_collision(world, tmp_path: Path) -> None:
+    scan, out, original = world
+    reduced = generate_scan_world(scan, tmp_path, {"visual_cell": 0.20})
+    before = json.loads((out / "manifest.json").read_text())
+    after = json.loads(reduced["manifest"].read_text())
+    obj = (tmp_path / "scan_visual.obj").read_text().splitlines()
+    faces = sum(line.startswith("f ") for line in obj)
+    assert 0 < faces == after["report"]["visual_faces"] < before["report"]["visual_faces"]
+    assert sum(line.startswith("usemtl ") for line in obj) > 1
+    assert after["files"]["scan_collision.obj"] == before["files"]["scan_collision.obj"]
+    assert reduced["spawn"] == original["spawn"]
+
+
 def test_low_bump_reported_and_flattened(world, tmp_path: Path) -> None:
     scan, out, _ = world
     bumps = json.loads((out / "manifest.json").read_text())["report"]["low_bumps"]
@@ -228,6 +241,26 @@ def test_sidecar_options_apply_and_yield_to_overrides(world, tmp_path: Path) -> 
     (tmp_path / "room.yaml").write_text("no_such_option: 1\n")
     with pytest.raises(ScanError, match="no_such_option"):
         generate_scan_world(copy, tmp_path / "c")
+
+
+def test_physics_step_sidecar_invalidates_cache(world, tmp_path: Path) -> None:
+    scan, _, _ = world
+    copy = tmp_path / "room.ply"
+    copy.write_bytes(scan.read_bytes())
+    output = tmp_path / "generated"
+    default = generate_scan_world(copy, output)
+    physics = ET.parse(default["world"]).find("world/physics")
+    assert physics.findtext("max_step_size") == "0.001"
+    assert physics.findtext("real_time_update_rate") == "1000"
+
+    copy.with_suffix(".yaml").write_text("physics_step_size: 0.002\n")
+    updated = generate_scan_world(copy, output)
+    assert not updated["reused"]
+    physics = ET.parse(updated["world"]).find("world/physics")
+    assert physics.findtext("max_step_size") == "0.002"
+    assert physics.findtext("real_time_update_rate") == "500"
+    with pytest.raises(ScanError, match="physics_step_size"):
+        generate_scan_world(copy, output, {"physics_step_size": 0})
 
 
 def test_cache_and_determinism(world) -> None:
