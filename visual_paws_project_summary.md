@@ -276,7 +276,7 @@ Each TF edge has exactly one publisher in every mode.
 ### Leg Kinematics Odometry (`quadruped_leg_odometry`)
 
 - **IMU attitude:** uses the IMU quaternion when present (Gazebo). Otherwise it falls back to a Mahony-style complementary filter for rate-only hardware (yaw then drifts).
-- **Leg odometry:** FK + geometric Jacobians for all four legs from `/joint_states` via `quadruped_kinematics`. Stance feet are detected kinematically (height band above the lowest foot along gravity). Each stance foot is stationary, so `v_base = −(ω × p_foot + J q̇)`. Estimates are averaged and integrated with the IMU attitude.
+- **Leg odometry:** FK + geometric Jacobians for all four legs from `/joint_states` via `quadruped_kinematics`. Stance feet are detected kinematically (the velocity a foot implies fits a first guess from the lowest feet). Each stance foot is stationary, so `v_base = −(ω × p_foot + J q̇)`. Estimates are averaged and integrated with the IMU attitude.
 - **Output:** `/odom_lko` (`odom`→`base_link`, twist in `base_link`), no TF by default.
 - **Covariances are meaningful:** twist covariance is inflated ×100 with fewer than two stance feet, and pose covariance grows with distance and angle. Fuse the twist, not the pose.
 
