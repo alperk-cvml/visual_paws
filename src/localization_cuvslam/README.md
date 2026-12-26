@@ -45,9 +45,9 @@ The global EKF does use it (`odom1` in `ekf_global.yaml`). The larger the covari
 
 | Position variance after the jump | EKF followed after 1 s | after 5 s |
 |---|---|---|
-| 0.05 (normal) | 0.79 m | 0.97 m |
-| 1.05 | 0.07 m | 0.77 m |
-| 4.05 | 0.02 m | 0.27 m |
+| 0.05 (normal) | 0.96 m | 1.00 m |
+| 1.05 | 0.31 m | 0.95 m |
+| 4.05 | 0.09 m | 0.68 m |
 
 ## Run
 
