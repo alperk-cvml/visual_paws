@@ -26,6 +26,7 @@
 #include <chrono>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <rclcpp/rclcpp.hpp>
 #include <ament_index_cpp/get_package_share_directory.hpp>
@@ -47,6 +48,8 @@
 
 // ORB-SLAM3
 #include "System.h"
+
+#include "map_anchor.hpp"
 
 using namespace std::chrono_literals;
 
@@ -71,6 +74,7 @@ public:
         this->declare_parameter<std::string>("base_frame", "base_link");
         this->declare_parameter<std::string>("camera_frame", "camera_link");
         this->declare_parameter<std::string>("mode", "MONOCULAR");
+        this->declare_parameter<bool>("carry_pose_to_new_map", true);
 
         // ── Read parameters ─────────────────────────────────────────────
         voc_file_ = this->get_parameter("voc_file").as_string();
@@ -84,6 +88,7 @@ public:
         base_frame_ = this->get_parameter("base_frame").as_string();
         camera_frame_ = this->get_parameter("camera_frame").as_string();
         mode_ = this->get_parameter("mode").as_string();
+        carry_pose_to_new_map_ = this->get_parameter("carry_pose_to_new_map").as_bool();
 
         // ── Resolve settings file ───────────────────────────────────────
         if (settings_file_.empty()) {
@@ -128,7 +133,8 @@ public:
 
         // ── TF2 ─────────────────────────────────────────────────────────
         tf_broadcaster_ = std::make_shared<tf2_ros::TransformBroadcaster>(this);
-        tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
+        // Long enough to look up the way the robot went while tracking was lost
+        tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock(), 60s);
         tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 
         // ── Publishers ──────────────────────────────────────────────────
@@ -215,6 +221,8 @@ private:
                 RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000,
                     "ORB-SLAM3 tracking LOST (lost %lu / %lu frames)",
                     lost_frames_, total_frames_);
+            } else {
+                map_anchor_.lost();
             }
             return;  // Don't publish when not tracking
         }
@@ -275,6 +283,8 @@ private:
                 RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000,
                     "ORB-SLAM3 tracking LOST (lost %lu / %lu frames)",
                     lost_frames_, total_frames_);
+            } else {
+                map_anchor_.lost();
             }
             return;  // Don't publish when not tracking
         }
@@ -344,22 +354,10 @@ private:
         T_map_camera.linear() = q_ros.toRotationMatrix();
         T_map_camera.translation() = t_ros;
 
-        const auto & extrinsic = camera_from_base.transform;
-        Eigen::Quaternionf q_camera_base(
-            static_cast<float>(extrinsic.rotation.w),
-            static_cast<float>(extrinsic.rotation.x),
-            static_cast<float>(extrinsic.rotation.y),
-            static_cast<float>(extrinsic.rotation.z));
-        q_camera_base.normalize();
-
-        Eigen::Isometry3f T_camera_base = Eigen::Isometry3f::Identity();
-        T_camera_base.linear() = q_camera_base.toRotationMatrix();
-        T_camera_base.translation() = Eigen::Vector3f(
-            static_cast<float>(extrinsic.translation.x),
-            static_cast<float>(extrinsic.translation.y),
-            static_cast<float>(extrinsic.translation.z));
-
-        const Eigen::Isometry3f T_map_base = T_map_camera * T_camera_base;
+        Eigen::Isometry3f T_map_base = T_map_camera * toIsometry(camera_from_base.transform);
+        if (carry_pose_to_new_map_ && !placeInMapFrame(T_map_base, stamp)) {
+            return;
+        }
         t_ros = T_map_base.translation();
         q_ros = Eigen::Quaternionf(T_map_base.rotation());
         q_ros.normalize();
@@ -419,6 +417,68 @@ private:
         }
     }
 
+    // ── Several maps ────────────────────────────────────────────────────
+    static Eigen::Isometry3f toIsometry(const geometry_msgs::msg::Transform & tf)
+    {
+        const Eigen::Quaterniond q(tf.rotation.w, tf.rotation.x, tf.rotation.y, tf.rotation.z);
+        Eigen::Isometry3d out = Eigen::Isometry3d::Identity();
+        out.linear() = q.normalized().toRotationMatrix();
+        out.translation() << tf.translation.x, tf.translation.y, tf.translation.z;
+        return out.cast<float>();
+    }
+
+    // From the current map of ORB-SLAM3 to the map frame. False: no pose from this picture.
+    bool placeInMapFrame(Eigen::Isometry3f & pose, const rclcpp::Time & stamp)
+    {
+        // Map::GetId() does not show a merge: the merged map takes over the newer id.
+        std::vector<const void *> maps;
+        for (ORB_SLAM3::MapPoint * point : slam_system_->GetTrackedMapPoints()) {
+            if (point) {
+                maps.push_back(point->GetMap());
+                if (maps.size() == 32) {
+                    break;  // enough: a merge moves the points around the robot together
+                }
+            }
+        }
+        if (maps.empty()) {
+            return false;
+        }
+        if (stamp < last_stamp_) {
+            map_anchor_ = MapAnchor();  // the clock went back: a new run
+        }
+        const auto placed = map_anchor_.update(
+            maps, pose, [&]() {return motionSince(last_stamp_, stamp);});
+        if (!placed) {
+            RCLCPP_WARN(this->get_logger(),
+                "ORB-SLAM3 merged two maps, /odom_slam is corrected from the next picture on");
+            return false;
+        }
+        last_stamp_ = stamp;
+        pose = *placed;
+        return true;
+    }
+
+    // Motion of base_link between two stamps, from odom → base_link. That transform
+    // holds no /odom_slam: the local filter does not read it.
+    Eigen::Isometry3f motionSince(const rclcpp::Time & from, const rclcpp::Time & to)
+    {
+        try {
+            const bool odometry =
+                tf_buffer_->canTransform(odom_frame_, base_frame_, tf2::TimePointZero);
+            const auto motion = toIsometry(tf_buffer_->lookupTransform(
+                base_frame_, from, base_frame_, to, odom_frame_, odometry ? 100ms : 0ms).transform);
+            RCLCPP_WARN(this->get_logger(),
+                "New ORB-SLAM3 map: /odom_slam goes on %.2f m from its last pose, by odometry",
+                motion.translation().norm());
+            return motion;
+        } catch (const tf2::TransformException & e) {
+            RCLCPP_WARN(this->get_logger(),
+                "New ORB-SLAM3 map: /odom_slam goes on from its last pose, no odometry (%s)",
+                e.what());
+            return Eigen::Isometry3f::Identity();
+        }
+    }
+
     // ── Periodic stats logging ──────────────────────────────────────────
     void printStats()
     {
@@ -474,6 +534,11 @@ private:
 
     // Stats timer
     rclcpp::TimerBase::SharedPtr stats_timer_;
+
+    // Several maps
+    bool carry_pose_to_new_map_;
+    MapAnchor map_anchor_;
+    rclcpp::Time last_stamp_{0, 0, RCL_ROS_TIME};
 
     // Tracking statistics
     uint64_t total_frames_ = 0;
