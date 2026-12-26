@@ -13,14 +13,17 @@
     transform_time_offset: 0.0
     transform_timeout: 0.1
 
-    # Smooth local pose, already expressed in odom.
+    # Smooth local pose, already expressed in odom. Differential, so it enters
+    # as motion: as a pose it would need map->odom, which only this filter
+    # publishes, so every message would wait for transform_timeout and then
+    # feed the filter its own estimate.
     odom0: /odom
     odom0_config: [true,  true,  true,
                    true,  true,  true,
                    false, false, false,
                    false, false, false,
                    false, false, false]
-    odom0_differential: false
+    odom0_differential: true
     odom0_relative: false
     odom0_queue_size: 10
 
