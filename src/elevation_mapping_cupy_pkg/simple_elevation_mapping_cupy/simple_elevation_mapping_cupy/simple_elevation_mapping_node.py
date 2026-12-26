@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import numpy as np
+import cupy as cp
 import rclpy
 from rclpy.executors import MultiThreadedExecutor
 import tf2_ros
@@ -69,6 +70,7 @@ class SimpleElevationMappingNode(ElevationMappingNode):
                         f"pointclouds_processed={self._pointcloud_process_counter}"
                     )
                 return
+            self._wait_for_card()
             center = self._get_map_center()
             gm = GridMap()
             gm.header.frame_id = self.map_frame
@@ -156,6 +158,17 @@ class SimpleElevationMappingNode(ElevationMappingNode):
 
         for pub_key in self.my_publishers:
             self.publish_map(pub_key)
+
+    @staticmethod
+    def _wait_for_card() -> None:
+        """Sleep until the card has finished the map.
+
+        Reading a value from the card waits just as long, but keeps a CPU core
+        busy all the time.
+        """
+        done = cp.cuda.Event(block=True)
+        done.record()
+        done.synchronize()
 
     def pose_update(self) -> None:
         if self._last_t is None:
