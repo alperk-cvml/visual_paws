@@ -173,6 +173,7 @@ For the full pipeline, TF tree, topic contracts and design principles, see [CLAU
 | `quadruped_gait_controller` | Spot Micro Bézier-swing gait (trot / crawl) with whole-body IK |
 | `quadruped_leg_odometry` | Leg kinematics + IMU odometry (`/odom_lko`) |
 | `localization` | ORB-SLAM3 + `robot_localization` EKF |
+| `localization_cuvslam` | The same on NVIDIA cuVSLAM (stereo, GPU); run it instead of `localization`, see [its README](src/localization_cuvslam/README.md) |
 | `quadruped_test_controller` | Keyboard teleop |
 | `rviz` | RViz2 (`RVIZ_CONFIG` selects the mono or stereo layout) |
 | `lidar_odometry` | KISS-ICP odometry from any point cloud |
