@@ -1,0 +1,54 @@
+version: "3.9"
+
+# Instead of src/localization, never beside it: both publish /odom_slam.
+services:
+  localization_cuvslam:
+    image: localization-cuvslam:jazzy
+    container_name: localization_cuvslam
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    runtime: nvidia
+    environment:
+      # NVIDIA
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+
+      # ROS
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+      - RMW_IMPLEMENTATION=${RMW_IMPLEMENTATION:-rmw_cyclonedds_cpp}
+      - USE_SIM_TIME=${USE_SIM_TIME:-true}
+
+      # Same switch as src/localization: ground_truth | slam | offline_video
+      - LOCALIZATION_MODE=${LOCALIZATION_MODE:-slam}
+
+      # Rectified pair; camera_info is read beside each picture
+      - STEREO_LEFT=${STEREO_LEFT:-/stereo/left}
+      - STEREO_RIGHT=${STEREO_RIGHT:-/stereo/right}
+
+    volumes:
+      # ROS 2 workspace
+      - ../..:/work/ws:rw
+
+    working_dir: /work/ws
+
+    # Host networking for seamless ROS 2 DDS discovery
+    network_mode: host
+    ipc: host
+
+    command:
+      - bash
+      - -lc
+      - |
+        set -e
+        source /opt/ros/$${ROS_DISTRO}/setup.bash
+        colcon build --symlink-install --packages-select localization_cuvslam
+        source /work/ws/install/setup.bash
+        exec ros2 launch localization_cuvslam localization_cuvslam.launch.py \
+          left_image_topic:=$${STEREO_LEFT}/image_rect \
+          left_camera_info_topic:=$${STEREO_LEFT}/camera_info \
+          right_image_topic:=$${STEREO_RIGHT}/image_rect \
+          right_camera_info_topic:=$${STEREO_RIGHT}/camera_info \
+          localization_mode:=$${LOCALIZATION_MODE} \
+          use_sim_time:=$${USE_SIM_TIME}
