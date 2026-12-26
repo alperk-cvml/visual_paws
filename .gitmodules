@@ -1,0 +1,3 @@
+[submodule "src/elevation_mapping_cupy_pkg/repo"]
+	path = src/elevation_mapping_cupy_pkg/repo
+	url = https://github.com/leggedrobotics/elevation_mapping_cupy.git
