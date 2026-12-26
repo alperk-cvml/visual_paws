@@ -24,6 +24,7 @@
  */
 
 #include <chrono>
+#include <limits>
 #include <memory>
 #include <string>
 
@@ -44,6 +45,7 @@
 #include <message_filters/synchronizer.h>
 
 #include <opencv2/core/core.hpp>
+#include <opencv2/imgproc.hpp>
 
 // ORB-SLAM3
 #include "System.h"
@@ -251,6 +253,25 @@ private:
                     depth_image.type());
                 return;
             }
+        }
+
+        // +inf (too far) would pass ORB-SLAM3's `d > 0` test: hand it "no depth" (0) instead.
+        // Done before the resize, on the smaller image.
+        cv::Mat finite_depth;  // zeroed where the mask is false; the message stays untouched
+        depth_image.copyTo(finite_depth, depth_image <= std::numeric_limits<float>::max());
+        depth_image = finite_depth;
+
+        // ORB-SLAM3 reads the depth at each keypoint's pixel of the RGB image without a
+        // bounds check, so both must have one size (stereo_depth publishes at half size).
+        if (depth_image.size() != rgb_image.size()) {
+            if (depth_image.cols * rgb_image.rows != rgb_image.cols * depth_image.rows) {
+                RCLCPP_ERROR_THROTTLE(this->get_logger(), *this->get_clock(), 5000,
+                    "Depth %dx%d and RGB %dx%d differ in aspect ratio; frame dropped.",
+                    depth_image.cols, depth_image.rows, rgb_image.cols, rgb_image.rows);
+                return;
+            }
+            // Nearest neighbour: no depth values mixed across edges
+            cv::resize(depth_image, depth_image, rgb_image.size(), 0, 0, cv::INTER_NEAREST);
         }
 
         // ── Run ORB-SLAM3 tracking ──────────────────────────────────────
