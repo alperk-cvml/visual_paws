@@ -184,7 +184,7 @@ class StereoDepthNode(Node):
         # Model at the publish resolution directly (~1/k² of the work).
         depth, confidence = simulate(depth_to_numpy(msg), *geometry, self.model, self.rng,
                                      downscale=self.downscale)
-        self._publish(msg.header, depth, confidence, start, already_downscaled=True)
+        self._publish(msg.header, depth, confidence, start)
 
     def _on_pair(self, left: Image, right: Image) -> None:
         geometry = self._geometry()
@@ -192,17 +192,15 @@ class StereoDepthNode(Node):
             return
         start = time.perf_counter()
         depth, confidence = self.matcher.compute(
-            rgb_to_numpy(left), rgb_to_numpy(right), *geometry)
+            rgb_to_numpy(left), rgb_to_numpy(right), *geometry,
+            publish_downscale=self.downscale)
         self._publish(left.header, depth, confidence, start)
 
     # ── output ─────────────────────────────────────────────────────────
-    def _publish(self, header, depth, confidence, start, already_downscaled=False) -> None:
-        k = self.downscale
-        if k > 1 and not already_downscaled:
-            depth, confidence = depth[::k, ::k], confidence[::k, ::k]
+    def _publish(self, header, depth, confidence, start) -> None:
         self.pub_depth.publish(numpy_to_float_image(depth, header))
         self.pub_conf.publish(numpy_to_float_image(confidence, header))
-        self.pub_info.publish(downscale_camera_info(self.left_info, k, header))
+        self.pub_info.publish(downscale_camera_info(self.left_info, self.downscale, header))
         self.timing.append(time.perf_counter() - start)
         self.frames += 1
 
