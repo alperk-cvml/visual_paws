@@ -1,13 +1,26 @@
 #!/usr/bin/env python3
 import numpy as np
+import cupy as cp
 import rclpy
 from rclpy.executors import MultiThreadedExecutor
 import tf2_ros
-from sensor_msgs.msg import PointCloud2
+from sensor_msgs.msg import PointCloud2, PointField
 from grid_map_msgs.msg import GridMap
 from tf_transformations import quaternion_matrix
 
 from elevation_mapping_cupy.elevation_mapping_node import ElevationMappingNode, _pointcloud2_xyz_f32
+
+
+def _valid_points(msg: PointCloud2):
+    """The points of _pointcloud2_xyz_f32, but filtered on the card, not on the CPU."""
+    offsets = {f.name: f.offset for f in msg.fields
+               if f.datatype == PointField.FLOAT32 and f.count == 1}
+    if (msg.is_bigendian or msg.is_dense or msg.point_step % 4
+            or [offsets.get(axis) for axis in 'xyz'] != [0, 4, 8]):
+        return cp.asarray(_pointcloud2_xyz_f32(msg))
+    cloud = np.frombuffer(msg.data, np.float32).reshape(-1, msg.point_step // 4)
+    points = cp.asarray(cloud)[:, :3]
+    return points[cp.isfinite(points).all(axis=1)]
 
 
 class SimpleElevationMappingNode(ElevationMappingNode):
@@ -120,7 +133,7 @@ class SimpleElevationMappingNode(ElevationMappingNode):
                 f"{msg.width}x{msg.height} pts, frame='{msg.header.frame_id}'"
             )
 
-        pts = _pointcloud2_xyz_f32(msg)
+        pts = _valid_points(msg)
         if pts.size == 0:
             return
 
