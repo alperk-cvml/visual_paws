@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from quadruped_kinematics import SPOT_MICRO, ReachError, leg_fk, leg_ik, leg_jacobian
+from quadruped_kinematics.body import rotation_rpy
 from quadruped_kinematics.geometry import LEGS, LEG_SIGNS
 
 Q_LO = np.array([-0.7, -1.0, -2.6])
@@ -85,3 +86,22 @@ def test_jacobian_matches_finite_differences():
                 dq[k] = eps
                 fd = (leg_fk(q + dq, y_sign) - leg_fk(q - dq, y_sign)) / (2 * eps)
                 assert np.allclose(jac[:, k], fd, atol=1e-6), (leg, k)
+
+
+def test_closed_form_matches_the_rotation_chain():
+    """FK and Jacobian are written out; the chain of rotations is the reference."""
+    rng = np.random.default_rng(4)
+    for _ in range(100):
+        q = rng.uniform(Q_LO, Q_HI)
+        for y_sign in (1, -1):
+            r1 = rotation_rpy(q[0], 0.0, 0.0)
+            r2 = r1 @ rotation_rpy(0.0, q[1], 0.0)
+            r3 = r2 @ rotation_rpy(0.0, q[2], 0.0)
+            hip = r1 @ [0.0, y_sign * SPOT_MICRO.hip_link, 0.0]
+            knee = hip + r2 @ [0.0, 0.0, -SPOT_MICRO.upper_leg]
+            foot = knee + r3 @ [0.0, 0.0, -SPOT_MICRO.lower_leg]
+            axis = r1[:, 1]
+            jac = np.column_stack([np.cross([1.0, 0.0, 0.0], foot), np.cross(axis, foot - hip),
+                                   np.cross(axis, foot - knee)])
+            assert np.allclose(leg_fk(q, y_sign), foot, rtol=0, atol=1e-12)
+            assert np.allclose(leg_jacobian(q, y_sign), jac, rtol=0, atol=1e-12)

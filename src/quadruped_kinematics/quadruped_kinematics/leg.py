@@ -14,56 +14,37 @@ import numpy as np
 
 from .geometry import SPOT_MICRO, QuadrupedGeometry
 
-_X = np.array([1.0, 0.0, 0.0])
-_Y = np.array([0.0, 1.0, 0.0])
-
 
 class ReachError(ValueError):
     """Foot target outside the leg workspace."""
 
 
-def _rot_x(a: float) -> np.ndarray:
-    c, s = math.cos(a), math.sin(a)
-    return np.array([[1.0, 0.0, 0.0],
-                     [0.0, c, -s],
-                     [0.0, s, c]])
-
-
-def _rot_y(a: float) -> np.ndarray:
-    c, s = math.cos(a), math.sin(a)
-    return np.array([[c, 0.0, s],
-                     [0.0, 1.0, 0.0],
-                     [-s, 0.0, c]])
-
-
-def _chain(q, y_sign: int, geom: QuadrupedGeometry):
-    q1, q2, q3 = q
-    o1 = np.zeros(3)
-    r1 = _rot_x(q1)
-    o2 = o1 + r1 @ np.array([0.0, y_sign * geom.hip_link, 0.0])
-    r2 = r1 @ _rot_y(q2)
-    o3 = o2 + r2 @ np.array([0.0, 0.0, -geom.upper_leg])
-    r3 = r2 @ _rot_y(q3)
-    p = o3 + r3 @ np.array([0.0, 0.0, -geom.lower_leg])
-    return o1, o2, o3, p, r1
+def _leg_plane(q, geom: QuadrupedGeometry):
+    """(x, z) of the foot from the hip pitch axis and from the knee, in the leg plane."""
+    pitch, shank = float(q[1]), float(q[1] + q[2])
+    knee_x, knee_z = -geom.lower_leg * math.sin(shank), -geom.lower_leg * math.cos(shank)
+    return (knee_x - geom.upper_leg * math.sin(pitch), knee_z - geom.upper_leg * math.cos(pitch),
+            knee_x, knee_z)
 
 
 def leg_fk(q, y_sign: int, geom: QuadrupedGeometry = SPOT_MICRO) -> np.ndarray:
     """Foot centre position (3,) in the hip frame for joint angles q."""
-    return _chain(q, y_sign, geom)[3]
+    x, z, _, _ = _leg_plane(q, geom)
+    y, c, s = y_sign * geom.hip_link, math.cos(q[0]), math.sin(q[0])
+    return np.array([x, y * c - z * s, y * s + z * c])
 
 
 def leg_jacobian(q, y_sign: int, geom: QuadrupedGeometry = SPOT_MICRO) -> np.ndarray:
-    """Geometric Jacobian (3, 3): foot velocity = J @ q_dot, hip frame."""
-    o1, o2, o3, p, r1 = _chain(q, y_sign, geom)
-    a1 = _X
-    a2 = r1 @ _Y
-    a3 = a2
-    return np.column_stack([
-        np.cross(a1, p - o1),
-        np.cross(a2, p - o2),
-        np.cross(a3, p - o3),
-    ])
+    """Geometric Jacobian (3, 3): foot velocity = J @ q_dot, hip frame.
+
+    Written out, because leg odometry needs it at the rate of the joint
+    states and numpy products of 3-vectors cost far more than the maths.
+    """
+    x, z, knee_x, knee_z = _leg_plane(q, geom)
+    y, c, s = y_sign * geom.hip_link, math.cos(q[0]), math.sin(q[0])
+    return np.array([[0.0, z, knee_z],
+                     [-y * s - z * c, s * x, s * knee_x],
+                     [y * c - z * s, -c * x, -c * knee_x]])
 
 
 def leg_ik(p, y_sign: int, geom: QuadrupedGeometry = SPOT_MICRO,
