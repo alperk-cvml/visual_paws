@@ -29,6 +29,7 @@ The ZED SDK cannot ingest Gazebo images. In simulation, depth therefore comes fr
 - **Docker & Docker Compose** (v2.20+, for `include` support)
 - **NVIDIA Container Toolkit** (GPU containers and GPU rendering in Gazebo)
 - **tmux** (one terminal session per container)
+- **The elevation mapping sources**, a git submodule: clone with `--recurse-submodules`, or run `git submodule update --init` in an existing clone
 - **Host network buffers for CycloneDDS.** Images and point clouds are large UDP payloads, and with the kernel's default socket buffers and IP fragment limits they get dropped. Run this once per boot (it uses `sudo`, and `sysctl -w` doesn't survive a reboot):
   ```bash
   ./network_buffer_setup.sh
