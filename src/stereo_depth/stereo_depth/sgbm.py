@@ -68,8 +68,6 @@ class SgbmMatcher:
                 P2=32 * area,
                 disp12MaxDiff=p.disp12_max_diff,
                 uniquenessRatio=p.uniqueness_ratio,
-                speckleWindowSize=p.speckle_window_size,
-                speckleRange=p.speckle_range,
                 mode=cv2.STEREO_SGBM_MODE_SGBM_3WAY,
             )
             self._key = n_disp
@@ -87,7 +85,17 @@ class SgbmMatcher:
             grey = [cv2.resize(g, size, interpolation=cv2.INTER_AREA) for g in grey]
         fx_work = fx / p.downscale
         n_disp = num_disparities(fx_work, baseline, p.min_depth)
-        raw = self._get(n_disp).compute(grey[0], grey[1]).astype(np.float32) / 16.0
+        # OpenCV leaves the first n_disp columns empty at every depth; padding
+        # moves them out of the image. A block that matches into the padding
+        # has no match in the right image: not measured. Speckles are filtered
+        # after that, so that no small islands of such matches stay behind.
+        padded = [cv2.copyMakeBorder(g, 0, 0, n_disp, 0, cv2.BORDER_REPLICATE)
+                  for g in grey]
+        raw = self._get(n_disp).compute(*padded)[:, n_disp:].copy()  # 1/16 px
+        match_x = 16 * np.arange(raw.shape[1]) - raw
+        raw[match_x < 16 * (p.block_size // 2)] = -16
+        cv2.filterSpeckles(raw, -16, p.speckle_window_size, 16 * p.speckle_range)
+        raw = raw.astype(np.float32) / 16.0
 
         # Texture: mean gradient magnitude over the matching block.
         gx = cv2.Sobel(grey[0], cv2.CV_32F, 1, 0, ksize=3)

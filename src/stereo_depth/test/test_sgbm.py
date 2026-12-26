@@ -47,3 +47,18 @@ def test_textureless_input_is_not_measured():
     out, confidence = SgbmMatcher(SgbmParams(downscale=1)).compute(left, right, FX, BASELINE)
     assert np.isfinite(out).mean() < 0.05
     assert (confidence[~np.isfinite(out)] == 100.0).all()
+
+
+def test_left_border_is_measured_up_to_the_disparity():
+    """Only pixels whose match lies outside the right image are unmeasured.
+
+    OpenCV itself leaves the whole disparity search range (here 112 px)
+    empty at the left border, at every depth.
+    """
+    disparity = 20
+    left, right = _pair(disparity)
+    out, _ = SgbmMatcher(SgbmParams(downscale=1)).compute(left, right, FX, BASELINE)
+    strip = out[20:-20, disparity + 5:num_disparities(FX, BASELINE, 0.3)]
+    assert np.isfinite(strip).mean() > 0.9
+    assert np.nanmedian(strip) == pytest.approx(FX * BASELINE / disparity, rel=0.02)
+    assert np.isfinite(out[20:-20, :disparity]).mean() < 0.05
