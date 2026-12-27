@@ -108,8 +108,9 @@ class Bench:
             self.planner = PlannerNode()
             self.executors.append(SingleThreadedExecutor())
             self.executors[1].add_node(self.planner)
-        for executor in self.executors:
-            threading.Thread(target=executor.spin, daemon=True).start()
+        self.threads = [threading.Thread(target=e.spin, daemon=True) for e in self.executors]
+        for thread in self.threads:
+            thread.start()
         self.states = []
         self.nav2.create_subscription(
             String, '/mission/state', lambda m: self.states.append(json.loads(m.data)), LATCHED)
@@ -147,9 +148,11 @@ def bench(request):
     yield bench
     if hasattr(bench, 'process'):
         bench.process.kill()
-    for executor in bench.executors:
+    for executor, thread in zip(bench.executors, bench.threads):
         nodes = executor.get_nodes()
-        executor.shutdown(timeout_sec=5.0)
+        executor.shutdown(timeout_sec=5.0)      # does not wait for the thread, and one
+        thread.join(5.0)                        # left over can abort Python at its exit
+        assert not thread.is_alive()
         for node in nodes:
             node.destroy_node()
     rclpy.shutdown()
