@@ -17,6 +17,7 @@
 # reads /occupancy_grid from elevation mapping and publishes /cmd_vel, which
 # the gait controller consumes. Send goals from RViz ("Nav2 Goal"). Stop the
 # keyboard teleop from publishing /cmd_vel while Nav2 drives, or they compete.
+# Missions of several places go to /mission/command, see src/mission_planner.
 
 include:
   - path: src/quadruped_gazebo/docker-compose.yaml
@@ -27,3 +28,4 @@ include:
   - path: src/dept_image_proc/docker-compose.yaml
   - path: src/elevation_mapping_cupy_pkg/docker-compose.yaml
   - path: src/nav2_mppi_navigation/docker-compose.yaml
+  - path: src/mission_planner/docker-compose.yaml
