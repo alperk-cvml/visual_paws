@@ -27,7 +27,7 @@ The IMU is not used. In a simulated mine it made the path worse: drift over 10 m
 | Runs on | CPU | NVIDIA GPU, very little CPU |
 | Input | One camera, or one camera and a depth image | Stereo pair, no depth image needed |
 | Loop closure | Yes | Not used here yet: cuVSLAM has it as a separate part, but on a 90 m round it cost more and the pose was no better |
-| After a loss | New map at the origin | Goes on from the last good pose |
+| After a loss | New map, placed by the last pose and the local odometry since then | Goes on from the last good pose |
 | Licence of the library | GPL-3.0 | NVIDIA Community License, NVIDIA hardware only |
 
 Run one of them, never both: they publish the same topic.
