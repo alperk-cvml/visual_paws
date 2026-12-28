@@ -77,6 +77,8 @@ child_frame_id  = base_link
 
 ORB-SLAM3's optical-frame pose is converted to ROS body axes. The node then looks up `camera_link <- base_link` at the image timestamp and applies the URDF camera lever arm before labelling the result as the `base_link` pose. If the extrinsic is unavailable, the measurement is skipped instead of publishing a mislabelled pose.
 
+When ORB-SLAM3 gives up a lost track, it starts a new map at its own origin. The node places that map where the robot is: at the last published pose, moved on by `odom -> base_link` between the two image timestamps. Without that transform (`offline_video`) the new map starts at the last pose. After ORB-SLAM3 merges the maps, the poses are those of the older map again. `carry_pose_to_new_map:=false` publishes ORB-SLAM3's poses as they are.
+
 In `slam` mode direct TF publication is disabled, leaving TF ownership to the EKFs.
 
 ### Dual EKF output

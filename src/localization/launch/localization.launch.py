@@ -71,6 +71,13 @@ def generate_launch_description():
         default_value='base_link',
         description='Base link frame ID')
 
+    carry_pose_to_new_map_arg = DeclareLaunchArgument(
+        'carry_pose_to_new_map',
+        default_value='true',
+        description=(
+            'true: after a lost track /odom_slam goes on from its last pose, '
+            'moved on by odom->base_link; false: it starts again at the origin'))
+
     localization_mode_arg = DeclareLaunchArgument(
         'localization_mode',
         default_value='ground_truth',
@@ -105,6 +112,7 @@ def generate_launch_description():
             # ORB optical axes are converted to a ROS-aligned camera pose in
             # the node; this frame supplies the remaining camera lever arm.
             'camera_frame': 'camera_link',
+            'carry_pose_to_new_map': LaunchConfiguration('carry_pose_to_new_map'),
             'use_sim_time': LaunchConfiguration('use_sim_time'),
         }],
     )
@@ -196,6 +204,7 @@ def generate_launch_description():
         map_frame_arg,
         odom_frame_arg,
         base_frame_arg,
+        carry_pose_to_new_map_arg,
         localization_mode_arg,
 
         # Nodes

@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
+from array import array
+
 import numpy as np
+import cupy as cp
 import rclpy
 from rclpy.executors import MultiThreadedExecutor
 import tf2_ros
 from sensor_msgs.msg import PointCloud2
 from grid_map_msgs.msg import GridMap
+from std_msgs.msg import Float32MultiArray, MultiArrayDimension
 from tf_transformations import quaternion_matrix
 
 from elevation_mapping_cupy.elevation_mapping_node import ElevationMappingNode, _pointcloud2_xyz_f32
@@ -17,6 +21,7 @@ class SimpleElevationMappingNode(ElevationMappingNode):
     2. Immediate GridMap publishing on pointcloud arrival.
     3. Neutral GridMap output pose (zero orientation and z=0) to prevent visual tilting in Foxglove/RViz.
     4. Diagnostic logging counters for tracking runtime status.
+    5. Map layers packed into the message as an array, not as a Python list.
     """
 
     def safe_lookup_transform(self, target_frame, source_frame, time):
@@ -50,6 +55,21 @@ class SimpleElevationMappingNode(ElevationMappingNode):
             )
             return None
 
+    def _numpy_to_multiarray(
+        self, data: np.ndarray, layout: str = "gridmap_column"
+    ) -> Float32MultiArray:
+        """Same message as the parent's, without a Python float per cell."""
+        if layout != "gridmap_column":
+            return super()._numpy_to_multiarray(data, layout)
+        rows, cols = data.shape
+        msg = Float32MultiArray()
+        msg.layout.dim = [
+            MultiArrayDimension(label="column_index", size=cols, stride=rows * cols),
+            MultiArrayDimension(label="row_index", size=rows, stride=rows),
+        ]
+        msg.data = array("f", np.asarray(data, np.float32).tobytes(order="F"))
+        return msg
+
     def publish_map(self, key: str) -> None:
         try:
             if not hasattr(self, '_publish_call_count'):
@@ -69,6 +89,7 @@ class SimpleElevationMappingNode(ElevationMappingNode):
                         f"pointclouds_processed={self._pointcloud_process_counter}"
                     )
                 return
+            self._wait_for_card()
             center = self._get_map_center()
             gm = GridMap()
             gm.header.frame_id = self.map_frame
@@ -156,6 +177,17 @@ class SimpleElevationMappingNode(ElevationMappingNode):
 
         for pub_key in self.my_publishers:
             self.publish_map(pub_key)
+
+    @staticmethod
+    def _wait_for_card() -> None:
+        """Sleep until the card has finished the map.
+
+        Reading a value from the card waits just as long, but keeps a CPU core
+        busy all the time.
+        """
+        done = cp.cuda.Event(block=True)
+        done.record()
+        done.synchronize()
 
     def pose_update(self) -> None:
         if self._last_t is None:
