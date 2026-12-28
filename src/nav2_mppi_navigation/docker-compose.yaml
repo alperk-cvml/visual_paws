@@ -38,6 +38,9 @@ services:
     network_mode: host
     ipc: host
 
+    # `exec` and SIGINT let `docker stop` reach ros2 launch. Otherwise the shell
+    # keeps the signal and Nav2 drives on until it is killed 10 s later.
+    stop_signal: SIGINT
     command: |
       bash -lc "
         set -e;
@@ -45,7 +48,7 @@ services:
         cd /work/ws;
         colcon build --symlink-install --packages-select nav2_mppi_navigation;
         source /work/ws/install/setup.bash;
-        ros2 launch nav2_mppi_navigation nav2_mppi.launch.py \
+        exec ros2 launch nav2_mppi_navigation nav2_mppi.launch.py \
           map_frame:=$${MAP_FRAME} \
           odom_frame:=$${ODOM_FRAME} \
           base_frame:=$${BASE_FRAME} \
