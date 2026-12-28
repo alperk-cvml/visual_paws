@@ -59,11 +59,16 @@ Joint order is `quadruped_kinematics.JOINT_ORDER`, the same list as
 | `max_vx`, `max_vy`, `max_wz` | 0.4, 0.25, 1.2 | Command clamps |
 | `linear_accel`, `angular_accel` | 0.6, 2.5 | Ramp limits |
 | `cmd_vel_timeout` | 0.5 s | Stop if `/cmd_vel` goes stale |
-| `crouch_height`, `stand_up_duration` | 0.09 m, 1.0 s | Start-up ramp from crouch to stand |
+| `stand_up_duration`, `stand_up_speed` | 1.0 s, 1.9 rad/s | Start-up ramp from the angles in `/joint_states` to the stand; it takes longer when a joint would pass the speed (a quarter of the no-load speed of a JX CLS6336HV at 6 V) |
+| `joint_states_wait`, `crouch_height` | 2.0 s, 0.09 m | Without joint states: how long to wait, and the crouch the ramp then starts from |
 | `control_rate` | 100 Hz | Publish rate |
 
 Link lengths are not parameters. They come from `quadruped_kinematics`
-(`SPOT_MICRO`) and are checked against the URDF by that package's tests.
+(`SPOT_MICRO`) and are checked against the URDF by that package's tests. The
+same holds for the joint limits (`JOINT_MIN`, `JOINT_MAX`): commands are
+clipped to them. The trot stays inside at every allowed `/cmd_vel`, the walk
+passes them by 0.001 rad on a few diagonals. A `body_height` of 0.14 m or less
+passes them by 0.1 rad and more.
 
 ## Run
 

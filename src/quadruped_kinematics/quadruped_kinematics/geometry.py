@@ -44,6 +44,11 @@ JOINT_NAMES = {
 # (see quadruped_gazebo/config/ros2_control.yaml).
 JOINT_ORDER = tuple(name for leg in LEGS for name in JOINT_NAMES[leg])
 
+# Lowest and highest angle (rad) of hip_roll, hip_pitch and knee, the same on
+# every leg. As in the URDF: on a real servo the horn or a link hits a stop.
+JOINT_MIN = (-0.75, -1.2, -2.7)
+JOINT_MAX = (0.75, 1.6, -0.35)
+
 
 @dataclass(frozen=True)
 class QuadrupedGeometry:

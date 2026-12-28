@@ -7,8 +7,8 @@ xacro properties; `test/test_geometry_matches_urdf.py` keeps the two in sync.
 """
 
 from .geometry import (  # noqa: F401
-    SPOT_MICRO, JOINT_ORDER, JOINT_NAMES, LEGS, LEG_SIGNS, QuadrupedGeometry,
-    hip_origin,
+    SPOT_MICRO, JOINT_MAX, JOINT_MIN, JOINT_ORDER, JOINT_NAMES, LEGS, LEG_SIGNS,
+    QuadrupedGeometry, hip_origin,
 )
 from .leg import leg_fk, leg_ik, leg_jacobian, ReachError  # noqa: F401
 from .body import (  # noqa: F401
