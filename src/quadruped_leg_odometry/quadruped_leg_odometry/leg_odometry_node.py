@@ -173,8 +173,16 @@ class LegOdometryNode(Node):
         except KeyError:
             return  # not the leg joint states (or incomplete message)
 
-        if not have_velocity:
-            # Finite-difference fallback when the broadcaster omits velocities.
+        if not np.isfinite(list(q_by_leg.values())).all():
+            # One NaN would stay in the integrated pose for good.
+            self.get_logger().warn('Joint angle is not a number, message skipped.',
+                                   throttle_duration_sec=5.0)
+            return
+
+        rates = np.array(list(qd_by_leg.values()))
+        if not (np.isfinite(rates).all() and rates.any()):
+            # Finite-difference fallback when the driver has no velocities: it
+            # leaves them out, or sends NaN (joint_state_broadcaster) or zeros.
             if self._prev_q is None or dt is None or not 0.0 < dt < 0.5:
                 self._prev_q = q_by_leg
                 self._last_joint_stamp = stamp
