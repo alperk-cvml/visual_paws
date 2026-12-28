@@ -11,9 +11,11 @@ Leg-kinematics + IMU odometry (**LKO**). One module, two sub-components:
   kinematics and geometric Jacobians for all four legs from `/joint_states`,
   using the shared `quadruped_kinematics` package (Spot Micro geometry, the
   same source the gait controller and the URDF consistency test use).
-  Stance feet are detected kinematically (feet within a height band of the
-  lowest foot, measured along gravity). Each stance foot is stationary in the
-  world, so `v_base = -(ω × p_foot + J q̇)`; the estimates are averaged and
+  Each stance foot is stationary in the world, so
+  `v_base = -(ω × p_foot + J q̇)`. Stance feet are detected by their motion: a
+  foot stands when the `v_base` it implies fits a first guess of the body
+  velocity, which comes from the lowest feet along gravity
+  (`stance_height_band`), smoothed over 0.2 s. The estimates are averaged and
   integrated with the IMU attitude into an odometry pose.
 
 ```
@@ -65,9 +67,12 @@ flat ground; slip and stance-transition errors accumulate as drift.
 
 ## Known limits
 
-- Feet near touchdown/liftoff can fall inside the stance band while still
-  moving; their world velocity pollutes the average slightly. Acceptable at
+- Feet near touchdown/liftoff can still count as stance while they move; their
+  world velocity pollutes the horizontal average slightly. Acceptable at
   trot; revisit with the URDF foot-contact sensors (`FL_foot_contact` etc.,
   not yet bridged to ROS) if drift is dominated by transitions.
+- While feet swing, vertical motion relative to the body's own floor counts
+  only up to 0.02 m/s. Climbing is seen through the pitch of the body: a robot
+  that keeps its body level on a slope loses part of the height.
 - Robot geometry constants are duplicated from the URDF/gait controller
   (`kinematics.py` — must match URDF properties).

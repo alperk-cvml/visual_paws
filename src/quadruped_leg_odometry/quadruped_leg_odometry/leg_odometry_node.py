@@ -15,8 +15,8 @@ velocity J(q)·q̇ mirrors the body's own motion. Averaging over stance feet
 gives the body linear velocity; the IMU supplies attitude and angular
 velocity; integrating the rotated velocity yields the odometry pose.
 
-Stance detection is kinematic (feet within a height band of the lowest
-foot, measured along gravity via the IMU attitude) so the node needs no
+Stance detection is kinematic (the lowest feet along gravity give a first
+guess of the velocity, the feet that fit it stand) so the node needs no
 simulator-specific contact topics and runs unchanged on real hardware.
 
 Uncertainty is explicit: twist covariance is the per-sample estimate
@@ -39,7 +39,7 @@ from rclpy.time import Time
 from sensor_msgs.msg import Imu, JointState
 
 from .imu_attitude import ComplementaryAttitude, quat_to_rot
-from .kinematics import JOINT_NAMES, LEGS, body_velocity_from_stance, leg_fk
+from .kinematics import JOINT_NAMES, LEGS, StanceVelocity, body_velocity_from_stance, leg_fk
 
 
 class LegOdometryNode(Node):
@@ -58,7 +58,8 @@ class LegOdometryNode(Node):
         # Prefer the orientation quaternion in the Imu message when the source
         # provides one (Gazebo does); fall back to the complementary filter.
         self.declare_parameter('use_imu_orientation', True)
-        # Feet within this height (m) of the lowest foot count as stance.
+        # Feet within this height (m) of the lowest foot give the first guess
+        # of the body velocity.
         self.declare_parameter('stance_height_band', 0.008)
         # 1-sigma twist noise (m/s, rad/s) with full stance support.
         self.declare_parameter('twist_linear_stddev', 0.02)
@@ -87,6 +88,7 @@ class LegOdometryNode(Node):
         self._have_attitude = False
         self._omega = np.zeros(3)                     # body angular velocity
         self._pos = np.zeros(3)                       # base_link in odom
+        self._stance = StanceVelocity()
         self._dist = 0.0                              # ∫|v| dt, for drift model
         self._angle = 0.0                             # ∫|ω_z| dt
         self._last_joint_stamp: Time | None = None
@@ -196,7 +198,7 @@ class LegOdometryNode(Node):
             foot_pos[leg] = pos
             foot_vel[leg] = jac @ qd_by_leg[leg]
 
-        # Stance = feet within a height band of the lowest foot, with height
+        # First guess = feet within a height band of the lowest foot, with height
         # measured along gravity (rotate feet into the odom orientation).
         heights = {leg: (r_ob @ foot_pos[leg])[2] for leg in LEGS}
         floor = min(heights.values())
@@ -207,6 +209,9 @@ class LegOdometryNode(Node):
             [foot_vel[leg] for leg in stance],
             self._omega,
         )
+        # A swinging foot can be low too: keep the feet that move like the body.
+        v_body, n_stance = self._stance.update(
+            list(foot_pos.values()), list(foot_vel.values()), self._omega, dt or 0.0, v_body)
 
         # ── Integrate pose ──────────────────────────────────────────────
         if dt is not None and 0.0 < dt < 0.5:
@@ -216,7 +221,7 @@ class LegOdometryNode(Node):
             self._angle += abs(float(self._omega[2])) * dt
         self._last_joint_stamp = stamp
 
-        self._publish(msg.header.stamp, v_body, len(stance))
+        self._publish(msg.header.stamp, v_body, n_stance)
 
     # ── Output ──────────────────────────────────────────────────────────
     def _publish(self, stamp, v_body: np.ndarray, n_stance: int):
