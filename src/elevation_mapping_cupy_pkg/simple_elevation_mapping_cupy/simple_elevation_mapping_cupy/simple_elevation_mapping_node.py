@@ -34,6 +34,7 @@ class SimpleElevationMappingNode(ElevationMappingNode):
     3. Neutral GridMap output pose (zero orientation and z=0) to prevent visual tilting in Foxglove/RViz.
     4. Diagnostic logging counters for tracking runtime status.
     5. Map layers packed into the message as an array, not as a Python list.
+    6. Traversability from measured cells only.
     """
 
     def safe_lookup_transform(self, target_frame, source_frame, time):
@@ -183,12 +184,30 @@ class SimpleElevationMappingNode(ElevationMappingNode):
             R = quaternion_matrix([q.x, q.y, q.z, q.w])[:3, :3].astype(np.float32)
 
         self._map.input_pointcloud(pts, ["x", "y", "z"], R, t_np, 0, 0)
+        self._rate_measured_cells()
         self._pointcloud_process_counter += 1
         if self._pointcloud_process_counter % 10 == 1:
             self.get_logger().info(f"Processed pointcloud #{self._pointcloud_process_counter}")
 
         for pub_key in self.my_publishers:
             self.publish_map(pub_key)
+
+    def _rate_measured_cells(self) -> None:
+        """Compute the traversability again, from measured heights only.
+
+        The map also rates cells it has only looked across. It takes the height
+        of the camera ray for their ground, which puts a step at the edge of
+        the view where the floor is flat.
+        """
+        m = self._map
+        with m.map_lock:
+            m.elevation_map[6] = 0.0    # is_upper_bound
+            m.traversability_input *= 0.0
+            m.dilation_filter_kernel(
+                m.elevation_map[0], m.elevation_map[2], m.traversability_input,
+                m.traversability_mask_dummy, size=m.cell_n * m.cell_n)
+            rated = m.traversability_filter(m.traversability_input)
+            m.elevation_map[3][3:-3, 3:-3] = rated.reshape(rated.shape[-2:])
 
     @staticmethod
     def _wait_for_card() -> None:
