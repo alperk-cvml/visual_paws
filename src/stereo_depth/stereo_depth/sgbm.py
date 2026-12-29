@@ -73,9 +73,13 @@ class SgbmMatcher:
             self._key = n_disp
         return self._matcher
 
-    def compute(self, left: np.ndarray, right: np.ndarray, fx: float,
-                baseline: float) -> tuple[np.ndarray, np.ndarray]:
-        """Depth and confidence at the input resolution, registered to ``left``."""
+    def compute(self, left: np.ndarray, right: np.ndarray, fx: float, baseline: float,
+                publish_downscale: int = 1) -> tuple[np.ndarray, np.ndarray]:
+        """Depth and confidence registered to ``left``, float32.
+
+        With ``publish_downscale`` k > 1 they have 1/k of the input size: the
+        same pixels a publish-time ``[::k, ::k]`` would keep.
+        """
         p = self.params
         height, width = left.shape[:2]
         grey = [cv2.cvtColor(img, cv2.COLOR_RGB2GRAY) if img.ndim == 3 else img
@@ -104,14 +108,7 @@ class SgbmMatcher:
         confidence = np.clip(
             p.confidence_base * p.texture_ref / np.maximum(texture, 1e-3), 1.0, 100.0)
 
-        if p.downscale > 1:
-            raw = cv2.resize(raw, (width, height), interpolation=cv2.INTER_NEAREST)
-            confidence = cv2.resize(confidence, (width, height),
-                                    interpolation=cv2.INTER_NEAREST)
-            disparity = raw * p.downscale  # back to full-resolution pixels
-        else:
-            disparity = raw
-
+        disparity = raw * p.downscale  # back to full-resolution pixels
         valid = raw > 0.0
         depth = np.full(disparity.shape, np.nan, np.float32)
         depth[valid] = fx * baseline / disparity[valid]
@@ -120,4 +117,10 @@ class SgbmMatcher:
         depth[confidence > p.confidence_threshold] = np.nan
         confidence = confidence.astype(np.float32)
         confidence[~np.isfinite(depth)] = 100.0
+
+        # Everything above is per matched pixel, so only the result is resized.
+        size = (width // publish_downscale, height // publish_downscale)
+        if size != depth.shape[::-1]:
+            depth, confidence = (cv2.resize(a, size, interpolation=cv2.INTER_NEAREST)
+                                 for a in (depth, confidence))
         return depth, confidence
