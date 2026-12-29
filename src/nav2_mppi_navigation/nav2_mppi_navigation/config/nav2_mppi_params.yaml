@@ -294,11 +294,11 @@ velocity_smoother:
 # be a live cloud. Points between min_height and max_height (base_link z)
 # inside the stop box halt the robot; the ground (z ~ -0.16) is ignored.
 #
-# Limited by the camera: the ZED's depth starts at 0.3 m and the ground is
-# visible from ~0.25 m, so an obstacle already touching the box is usually no
-# longer in view. This is a last-resort stop for things that enter the box
-# while still visible (tall obstacles, things moving in), not the primary
-# clearance mechanism. That is MPPI's footprint check against the costmap.
+# Limited by the camera: the ZED's depth starts at 0.3 m, so what is nearer is no
+# longer in view. The box for walking forward therefore reaches past that. This
+# is a last-resort stop for things the robot cannot walk over (walls, people),
+# not the primary clearance mechanism. That is MPPI's footprint check against
+# the costmap.
 collision_monitor:
   ros__parameters:
     base_frame_id: "<base_frame>"
@@ -313,23 +313,38 @@ collision_monitor:
     source_timeout: 1.0
     base_shift_correction: true
     stop_pub_timeout: 2.0
-    # Was a 0.1 m circle: entirely inside the robot body, so it could never
-    # trigger. Now the costmap footprint (0.40 x 0.30 m) plus 3 cm.
+    # The nearest point the camera measures is 0.45 m ahead of base_link in the
+    # simulated robot. The box for walking forward ends 15 cm behind that point.
+    # Turning and backing away use the footprint (0.40 x 0.30 m) plus 3 cm, so
+    # the robot can leave the wall it stopped at.
     polygons: ["stop_box"]
     stop_box:
-      type: "polygon"
-      points: "[[0.23, 0.18], [0.23, -0.18], [-0.23, -0.18], [-0.23, 0.18]]"
+      type: "velocity_polygon"
       action_type: "stop"
       visualize: true
       polygon_pub_topic: "polygon_stop"
+      holonomic: false
+      velocity_polygons: ["forward", "footprint"]   # the first that fits
+      forward:
+        points: "[[0.60, 0.18], [0.60, -0.18], [-0.23, -0.18], [-0.23, 0.18]]"
+        linear_min: 0.01
+        linear_max: 1.0
+        theta_min: -2.0
+        theta_max: 2.0
+      footprint:
+        points: "[[0.23, 0.18], [0.23, -0.18], [-0.23, -0.18], [-0.23, 0.18]]"
+        linear_min: -1.0
+        linear_max: 1.0
+        theta_min: -2.0
+        theta_max: 2.0
     observation_sources: ["depth_cloud"]
     depth_cloud:
       type: "pointcloud"
       topic: <pointcloud_topic>
-      # base_link z. base_link stands 0.16 m above the ground, so -0.11 is
-      # 5 cm above ground (the lethal step height of the costmap). The old
-      # 0.05 ignored everything lower than 21 cm above the ground.
-      min_height: -0.11
+      # base_link z. base_link stands 0.16 m above the ground, so 0.02 is
+      # 18 cm above it. Lower steps are the costmap's job: at 5 cm the box
+      # would fire on every third picture of a walk over rough ground.
+      min_height: 0.02
       max_height: 0.5
 
 # -----------------------------------------------------------------------------

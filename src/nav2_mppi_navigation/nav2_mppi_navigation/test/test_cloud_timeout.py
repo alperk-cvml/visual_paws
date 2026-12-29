@@ -16,12 +16,16 @@ import yaml
 rclpy = pytest.importorskip('rclpy')
 pytest.importorskip('nav2_common')
 
+from ament_index_python.packages import get_package_prefix   # noqa: E402
 from geometry_msgs.msg import TransformStamped, Twist        # noqa: E402
 from lifecycle_msgs.srv import ChangeState                   # noqa: E402
 from sensor_msgs.msg import PointCloud2, PointField          # noqa: E402
 from tf2_ros import TransformBroadcaster                     # noqa: E402
 
 PARAMS = Path(__file__).parents[1] / 'config' / 'nav2_mppi_params.yaml'
+# not through `ros2 run`: that leaves the monitor alive when it is terminated
+MONITOR = str(Path(get_package_prefix('nav2_collision_monitor'), 'lib',
+                   'nav2_collision_monitor', 'collision_monitor'))
 SPEED = 0.3   # m/s, vx_max of the planner
 
 
@@ -48,8 +52,8 @@ def _cloud(stamp):
 def test_robot_stops_soon_after_the_cloud_ends(tmp_path):
     rclpy.init()
     monitor = subprocess.Popen(
-        ['ros2', 'run', 'nav2_collision_monitor', 'collision_monitor',
-         '--ros-args', '--params-file', _params(tmp_path / 'params.yaml')])
+        [MONITOR, '--ros-args', '--params-file',
+         _params(tmp_path / 'params.yaml')])
     try:
         node = rclpy.create_node('cloud_timeout_test')
         change = node.create_client(
