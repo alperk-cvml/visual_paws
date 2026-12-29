@@ -114,6 +114,8 @@ if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_map_anchor test/test_map_anchor.cpp)
   target_link_libraries(test_map_anchor Eigen3::Eigen)
+  ament_add_gtest(test_level_start test/test_level_start.cpp)
+  target_link_libraries(test_level_start Eigen3::Eigen)
 endif()
 
 ament_package()

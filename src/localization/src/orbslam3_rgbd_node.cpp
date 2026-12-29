@@ -467,6 +467,9 @@ private:
         if (stamp < last_stamp_) {
             map_anchor_ = MapAnchor();  // the clock went back: a new run
         }
+        if (!map_anchor_.started()) {
+            levelFirstMap(pose, stamp);
+        }
         const auto placed = map_anchor_.update(
             maps, pose, [&]() {return motionSince(last_stamp_, stamp);});
         if (!placed) {
@@ -477,6 +480,25 @@ private:
         last_stamp_ = stamp;
         pose = *placed;
         return true;
+    }
+
+    // The map frame is level like odom, even if the robot leans at the first picture
+    void levelFirstMap(const Eigen::Isometry3f & pose, const rclcpp::Time & stamp)
+    {
+        try {
+            // Whoever publishes map → base_link here has no odom to wait for
+            const auto odom_from_base = toIsometry(tf_buffer_->lookupTransform(
+                odom_frame_, base_frame_, stamp, publish_tf_ ? 0ms : 500ms).transform);
+            map_anchor_.start(levelPlace(pose, odom_from_base));
+            const auto up = odom_from_base.linear().row(2);  // z of odom in base_link
+            RCLCPP_INFO(this->get_logger(),
+                "The map starts level: the robot leans %.1f degrees at the first picture",
+                std::atan2(up.head<2>().norm(), up(2)) * 180.0 / M_PI);
+        } catch (const tf2::TransformException & e) {
+            RCLCPP_WARN(this->get_logger(),
+                "The map starts along the camera and leans as the robot does now, no odometry (%s)",
+                e.what());
+        }
     }
 
     // Motion of base_link between two stamps, from odom → base_link. That transform
