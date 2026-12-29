@@ -46,8 +46,21 @@ Headless check (2026-11-19, textured `v0_geometry`, robot walking the easy lane,
 
 `gt_noise` bias is ≤ 2 cm out to 10 m. `sgbm` has a positive bias that grows with range (+8 cm at 3–5 m, +22 cm at 5–10 m).
 
+### Limits
+
+`config/thresholds.json` holds separate limits for `gt_noise` and `sgbm`, per range bin out to 5 m. The launch file checks each topic against the limits of the backend that produced it. The summary then carries `backend`, `passed` and `failures`, and the log ends with PASS or FAIL. A limited bin that was never scored counts as a failure, so a run must see depth out to 5 m to pass.
+
+The limits are the worst of two headless runs per backend (2026-12-29: walking the moderate lane, and Nav2 around the easy passage) plus about 25 % on RMSE. They catch regressions in simulation. They say nothing about real ZED depth.
+
+| range | `gt_noise` RMSE, measured → limit | `sgbm` RMSE, measured → limit |
+|---|---|---|
+| 0.3–1 m | 1.7 → 2.2 mm | 29 → 36 mm |
+| 1–2 m | 9.4 → 12 mm | 52 → 65 mm |
+| 2–3 m | 33 → 40 mm | 128 → 160 mm |
+| 3–5 m | 102 → 130 mm | 490 → 610 mm |
+
 ## Run
 
-Part of the stereo simulation profile: `docker compose --env-file stereo-sim.env -f docker-compose-stereo-sim.yaml up -d --build`. To score SGBM side by side, set `STEREO_DEPTH_COMPARE_BACKEND=sgbm`; it publishes under `/stereo_depth/sgbm/` only, and nothing downstream reads it.
+Part of the stereo simulation profile: `docker compose --env-file stereo-sim.env -f docker-compose-stereo-sim.yaml up -d --build`. `gt_noise` is the source by default. For the stress run, where `sgbm` publishes `/depth/image_raw` and feeds the elevation map, add `--env-file sgbm-stress.env` after `stereo-sim.env`. To only score SGBM side by side, set `STEREO_DEPTH_COMPARE_BACKEND=sgbm`; it publishes under `/stereo_depth/sgbm/` only, and nothing downstream reads it.
 
 Not included in the root `docker-compose.yaml`: that stack runs `monocular_depth`, which publishes `/depth/image_raw` too, and two publishers on one depth topic is exactly the conflict to avoid.

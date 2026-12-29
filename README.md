@@ -71,9 +71,9 @@ Useful switches in `stereo-sim.env`:
 
 | Variable | Default | Effect |
 |---|---|---|
-| `STEREO_DEPTH_BACKEND` | `gt_noise` | Depth source: `gt_noise` (GT + error model) or `sgbm` (OpenCV matcher on the rendered pair) |
-| `STEREO_DEPTH_COMPARE_BACKEND` | `none` | Score a second backend side by side under `/stereo_depth/<backend>/` |
-| `STEREO_DEPTH_EVALUATE` | `false` | Per-range-bin error table every 10 s; JSON written to `build/stereo_depth/evaluation.json` on `docker compose stop` |
+| `STEREO_DEPTH_BACKEND` | `gt_noise` | Depth source, which feeds the elevation map: `gt_noise` (GT + error model) or `sgbm` (OpenCV matcher on the rendered pair; use the `sgbm-stress.env` overlay) |
+| `STEREO_DEPTH_COMPARE_BACKEND` | `none` | Score a second backend side by side under `/stereo_depth/<backend>/`; it never reaches the map |
+| `STEREO_DEPTH_EVALUATE` | `false` | Per-range-bin error table every 10 s, checked against the backend's own limits; JSON written to `build/stereo_depth/evaluation.json` on `docker compose stop` |
 | `STEREO_DEPTH_PUBLISH_DOWNSCALE` | `2` | 1280×720 → 640×360 depth, like the ZED wrapper's downscale factor |
 | `LOCALIZATION_MODE` | `lko` | `lko`: leg odometry owns `odom→base_link`. Set `ground_truth` (and `LKO_PUBLISH_TF=false`) for drift-free Gazebo poses |
 
@@ -138,6 +138,7 @@ Each entry point pairs a compose file with an env file. The env file is the sing
 |---|---|---|
 | `docker-compose-stereo-sim.yaml` | `stereo-sim.env` | ZED 2i sim rig → simulated ZED depth → elevation map |
 | `docker-compose-stereo-sim-nav.yaml` | `stereo-sim.env` | The above plus Nav2 + MPPI |
+| either stereo compose file | `stereo-sim.env` + `sgbm-stress.env` | Stress run: SGBM depth feeds the elevation map instead of `gt_noise` |
 | either stereo compose file | `stereo-sim.env` + `scan-world.env` | The same stacks in a world generated from a scanned mesh (`scans/`, gitignored) |
 | `docker-compose-simulation-benchmark.yaml` | `simulation-benchmark.env` | Deterministic `v0_geometry` world with the mono rig and Gazebo GT depth |
 | `docker-compose.yaml` | none (or `offline-video.env`) | Root stack with Gazebo defaults (mono rig; also runs `monocular_depth`) |
