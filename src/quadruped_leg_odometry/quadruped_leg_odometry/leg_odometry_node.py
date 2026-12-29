@@ -37,8 +37,9 @@ from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import Imu, JointState
+from tf2_ros import Buffer, TransformException, TransformListener
 
-from .imu_attitude import ComplementaryAttitude, quat_to_rot
+from .imu_attitude import ComplementaryAttitude, quat_mult, quat_to_rot
 from .kinematics import JOINT_NAMES, LEGS, StanceVelocity, body_velocity_from_stance, leg_fk
 
 
@@ -105,8 +106,13 @@ class LegOdometryNode(Node):
                 'publish_tf enabled — make sure no EKF or ground-truth node '
                 'also publishes odom→base_link (one publisher per TF edge).')
 
+        # The IMU can be mounted at any angle; TF says which.
+        self._tf_buffer = Buffer()
+        self._tf_listener = TransformListener(self._tf_buffer, self)
+        self._r_bi = None                             # IMU → base_link rotation
+        self._q_ib = None                             # its inverse, quaternion
         self.create_subscription(
-            Imu, p('imu_topic').value, self._imu_cb, qos_profile_sensor_data)
+            Imu, p('imu_topic').value, self._imu_in_base, qos_profile_sensor_data)
         self.create_subscription(
             JointState, p('joint_states_topic').value, self._joint_cb, 10)
 
@@ -124,6 +130,29 @@ class LegOdometryNode(Node):
         )
 
     # ── IMU sub-component ───────────────────────────────────────────────
+    def _imu_in_base(self, msg: Imu):
+        """Turn the message into the axes of base_link and use it."""
+        if self._r_bi is None and not self._find_imu(msg.header.frame_id):
+            return
+        for v in (msg.angular_velocity, msg.linear_acceleration):
+            v.x, v.y, v.z = (self._r_bi @ (v.x, v.y, v.z)).tolist()
+        o = msg.orientation
+        o.w, o.x, o.y, o.z = quat_mult((o.w, o.x, o.y, o.z), self._q_ib).tolist()
+        self._imu_cb(msg)
+
+    def _find_imu(self, frame: str) -> bool:
+        try:
+            q = self._tf_buffer.lookup_transform(
+                self._base_frame, frame, Time()).transform.rotation
+        except TransformException as error:
+            self.get_logger().warn(f'IMU not used until TF knows its frame: {error}',
+                                   throttle_duration_sec=5.0)
+            return False
+        self._r_bi = quat_to_rot(np.array([q.w, q.x, q.y, q.z]))
+        self._q_ib = np.array([q.w, -q.x, -q.y, -q.z])
+        self._tf_listener.unregister()    # fixed on the body, and /tf is busy
+        return True
+
     def _imu_cb(self, msg: Imu):
         stamp = Time.from_msg(msg.header.stamp)
         gyro = np.array([msg.angular_velocity.x,
