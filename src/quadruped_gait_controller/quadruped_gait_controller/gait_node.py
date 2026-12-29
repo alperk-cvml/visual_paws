@@ -210,7 +210,7 @@ class GaitNode(Node):
             self._publish(self._neutral)
             return
         self._phase = (self._phase + step) % 1.0
-        self._settle_shift(self._shift_gain * self._gait.support_centroid(self._phase), dt)
+        self._settle_shift(self._shift_gain * self._gait.shift_target(self._phase), dt)
         self._publish(self._gait.feet(self._phase, *self._vel))
 
     def _settle_shift(self, target: np.ndarray, dt: float):
