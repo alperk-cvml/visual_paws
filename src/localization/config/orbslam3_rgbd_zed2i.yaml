@@ -1,0 +1,72 @@
+%YAML:1.0
+
+# ORB-SLAM3 RGBD settings for the stereo rig (ZED 2i, 2.1 mm, 12 cm baseline), left picture
+# at 1280x720: nominal fx = fy = 528, cx = 640, cy = 360. For a 640x360 picture use half:
+# 264 / 264 / 320 / 180 and Camera.width/height 640/360.
+# A real camera: use the values of its camera_info.
+# Not loaded by default: pass settings_file:=<this file> to the node.
+
+File.version: "1.0"
+
+#--------------------------------------------------------------------------------------------
+# Camera Parameters
+#--------------------------------------------------------------------------------------------
+Camera.type: "PinHole"
+
+# Camera calibration (OpenCV model)
+Camera1.fx: 528.0
+Camera1.fy: 528.0
+Camera1.cx: 640.0
+Camera1.cy: 360.0
+
+# Distortion coefficients (zero in simulation)
+Camera1.k1: 0.0
+Camera1.k2: 0.0
+Camera1.p1: 0.0
+Camera1.p2: 0.0
+
+Camera.width: 1280
+Camera.height: 720
+
+# Camera frames per second
+Camera.fps: 15
+
+# Color order of the images (0: BGR, 1: RGB)
+# The node converts every picture to BGR
+Camera.RGB: 0
+
+#--------------------------------------------------------------------------------------------
+# RGBD Parameters
+#--------------------------------------------------------------------------------------------
+# Depth map factor: depth_in_metres = pixel_value / DepthMapFactor
+# Our depth is already in metres (float32), so factor = 1.0
+RGBD.DepthMapFactor: 1.0
+
+# Close/far threshold — required by ORB-SLAM3 even in RGB-D mode.
+# ThDepth × Stereo.b = close/far cutoff distance in metres.
+# With b=0.12 (ZED 2i) and ThDepth=40 → 4.8 m cutoff.
+Stereo.ThDepth: 40.0
+Stereo.b: 0.12
+
+#--------------------------------------------------------------------------------------------
+# ORB Extractor Parameters
+#--------------------------------------------------------------------------------------------
+ORBextractor.nFeatures: 1000
+ORBextractor.scaleFactor: 1.2
+ORBextractor.nLevels: 8
+ORBextractor.iniThFAST: 20
+ORBextractor.minThFAST: 7
+
+#--------------------------------------------------------------------------------------------
+# Viewer Parameters (used only when viewer is enabled)
+#--------------------------------------------------------------------------------------------
+Viewer.KeyFrameSize: 0.05
+Viewer.KeyFrameLineWidth: 1.0
+Viewer.GraphLineWidth: 0.9
+Viewer.PointSize: 2.0
+Viewer.CameraSize: 0.08
+Viewer.CameraLineWidth: 3.0
+Viewer.ViewpointX: 0.0
+Viewer.ViewpointY: -0.7
+Viewer.ViewpointZ: -1.8
+Viewer.ViewpointF: 500.0
