@@ -50,13 +50,13 @@ Headless check (2026-11-19, textured `v0_geometry`, robot walking the easy lane,
 
 `config/thresholds.json` holds separate limits for `gt_noise` and `sgbm`, per range bin out to 5 m. The launch file checks each topic against the limits of the backend that produced it. The summary then carries `backend`, `passed` and `failures`, and the log ends with PASS or FAIL. A limited bin that was never scored counts as a failure, so a run must see depth out to 5 m to pass.
 
-The limits are the worst of two headless runs per backend (2026-12-29: walking the moderate lane, and Nav2 around the easy passage) plus about 25 % on RMSE. They catch regressions in simulation. They say nothing about real ZED depth.
+The limits come from headless runs on 2026-12-29 (walking the moderate lane, and Nav2 around the easy passage). `gt_noise`: the worst of two runs plus about 25 % on RMSE. `sgbm` varies much more between runs, so its limits are the worst of ten runs plus about 25 % on RMSE and bias, where that is wider than the first two-run limits. The `sgbm` limits at 2–3 m and the bias limit at 3–5 m come from one run in which the robot stood still for a minute, so they only catch large regressions there. All limits are for simulation. They say nothing about real ZED depth.
 
 | range | `gt_noise` RMSE, measured → limit | `sgbm` RMSE, measured → limit |
 |---|---|---|
-| 0.3–1 m | 1.7 → 2.2 mm | 29 → 36 mm |
-| 1–2 m | 9.4 → 12 mm | 52 → 65 mm |
-| 2–3 m | 33 → 40 mm | 128 → 160 mm |
+| 0.3–1 m | 1.7 → 2.2 mm | 46 → 58 mm |
+| 1–2 m | 9.4 → 12 mm | 66 → 83 mm |
+| 2–3 m | 33 → 40 mm | 209 → 260 mm |
 | 3–5 m | 102 → 130 mm | 490 → 610 mm |
 
 ## Run
