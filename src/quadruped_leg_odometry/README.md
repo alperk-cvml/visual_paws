@@ -7,6 +7,10 @@ Leg-kinematics + IMU odometry (**LKO**). One module, two sub-components:
   Mahony-style complementary filter (gyro integration + accelerometer tilt
   correction) for real ICM-42688-class hardware that outputs only rates and
   specific force. Yaw is gyro-only in that mode and drifts.
+  The gyro bias is learned while the robot is at rest, which the IMU itself has
+  to show: legs also hold still while somebody carries the robot. Rates above
+  `gyro_bias_limit` (0.02 rad/s) are never taken for a bias. That fits an
+  ICM-42688 (0.5 deg/s); an MPU-6050 can have 20 deg/s and needs 0.35.
 - **Leg odometry** (`kinematics.py` + `leg_odometry_node.py`) — forward
   kinematics and geometric Jacobians for all four legs from `/joint_states`,
   using the shared `quadruped_kinematics` package (Spot Micro geometry, the
