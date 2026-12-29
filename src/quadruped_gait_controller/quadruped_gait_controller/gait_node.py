@@ -13,12 +13,15 @@ quadruped_gait_controller — Spot Micro gait node.
       ▼
   /quadruped_joint_controller/commands (std_msgs/Float64MultiArray)
 
+Commands never leave the joint limits of quadruped_kinematics.
+
 Joint order is quadruped_kinematics.JOINT_ORDER, which is the contract with
 quadruped_gazebo/config/ros2_control.yaml:
     FL hip_roll, hip_pitch, knee, FR …, RL …, RR …
 
 States
-    STANDING_UP  ramp body height from crouch to the commanded stand
+    STANDING_UP  bring the joints from the angles in /joint_states to the
+                 stand; without joint states, start from the crouch
     STANDING     hold the stand pose, gait phase parked at 0
     WALKING      cycle the gait; on a zero command finish the current cycle
                  so every foot is back at its neutral foothold, then stand
@@ -35,9 +38,13 @@ import numpy as np
 import rclpy
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray
 
-from quadruped_kinematics import SPOT_MICRO, body_ik, neutral_feet
+from quadruped_kinematics import (
+    JOINT_MAX, JOINT_MIN, JOINT_ORDER, LEGS, SPOT_MICRO, body_ik, neutral_feet,
+)
 
 from .gait import GAIT_LIBRARY, BezierGait, GaitParams
 
@@ -67,6 +74,7 @@ class GaitNode(Node):
         d = self.declare_parameter
         d('joint_command_topic', '/quadruped_joint_controller/commands')
         d('cmd_vel_topic', '/cmd_vel')
+        d('joint_states_topic', '/joint_states')
         d('control_rate', 100.0)          # Hz
         d('cmd_vel_timeout', 0.5)         # s; stale command → stop
         d('max_vx', 0.4)                  # m/s
@@ -91,8 +99,10 @@ class GaitNode(Node):
         d('body_yaw', 0.0)
         d('foot_x_offset', 0.0)           # m, shift all footholds fore/aft
         d('foot_y_offset', 0.0)           # m, widen the stance
-        d('crouch_height', 0.09)          # m, start of the stand-up ramp
-        d('stand_up_duration', 1.0)       # s
+        d('crouch_height', 0.09)          # m, start of the ramp without joint states
+        d('stand_up_duration', 1.0)       # s, at least
+        d('stand_up_speed', 1.9)          # rad/s, no joint faster than this
+        d('joint_states_wait', 2.0)       # s to wait for them before the ramp
 
         g = lambda name: self.get_parameter(name).value  # noqa: E731
         self._rate = float(g('control_rate'))
@@ -107,6 +117,8 @@ class GaitNode(Node):
         self._foot_y = float(g('foot_y_offset'))
         self._crouch = float(g('crouch_height'))
         self._stand_up_s = max(float(g('stand_up_duration')), 1e-3)
+        self._stand_up_speed = float(g('stand_up_speed'))
+        self._wait_s = float(g('joint_states_wait'))
 
         gait_type = str(g('gait_type'))
         if gait_type not in GAIT_LIBRARY:
@@ -138,11 +150,15 @@ class GaitNode(Node):
         self._phase = 0.0
         self._shift = np.zeros(2)         # low-passed body shift in N
         self._state = State.STANDING_UP
-        self._t0 = self.get_clock().now()
-        self._last_tick = self._t0
+        self._start = None                # joint angles the stand-up begins from
+        self._first_tick = None
+        self._t0 = None                   # start of the stand-up
+        self._last_tick = self.get_clock().now()
 
         self._pub = self.create_publisher(Float64MultiArray, g('joint_command_topic'), 10)
         self.create_subscription(Twist, g('cmd_vel_topic'), self._cmd_vel_cb, 10)
+        self._joint_sub = self.create_subscription(
+            JointState, g('joint_states_topic'), self._joint_cb, qos_profile_sensor_data)
         self._timer = self.create_timer(1.0 / self._rate, self._tick)
 
         self.get_logger().info(
@@ -167,6 +183,12 @@ class GaitNode(Node):
         ])
         self._last_cmd_time = self.get_clock().now()
 
+    def _joint_cb(self, msg: JointState):
+        angles = dict(zip(msg.name, msg.position))
+        q = [angles.get(name, math.nan) for name in JOINT_ORDER]
+        if self._t0 is None and all(map(math.isfinite, q)):
+            self._start = np.array(q)
+
     # ── Control loop ────────────────────────────────────────────────────
     def _tick(self):
         now = self.get_clock().now()
@@ -175,10 +197,11 @@ class GaitNode(Node):
         dt = min(max(dt, 0.0), 0.1)   # sim-time jumps must not fling a foot
 
         if self._state is State.STANDING_UP:
+            if self._t0 is None and not self._find_start(now):
+                return
             elapsed = (now - self._t0).nanoseconds * 1e-9
             s = _smoothstep(elapsed / self._stand_up_s)
-            height = self._crouch + (self._height - self._crouch) * s
-            self._publish(neutral_feet(height, SPOT_MICRO, self._foot_x, self._foot_y))
+            self._send(self._start + (self._angles(self._neutral) - self._start) * s)
             if s >= 1.0:
                 self._state = State.STANDING
             return
@@ -213,6 +236,24 @@ class GaitNode(Node):
         self._settle_shift(self._shift_gain * self._gait.support_centroid(self._phase), dt)
         self._publish(self._gait.feet(self._phase, *self._vel))
 
+    def _find_start(self, now) -> bool:
+        """Angles to stand up from. False while waiting for joint states."""
+        if self._first_tick is None:
+            self._first_tick = now        # not in __init__: sim time is still 0 there
+        if self._start is None:
+            if (now - self._first_tick).nanoseconds * 1e-9 < self._wait_s:
+                return False
+            self.get_logger().warn('No joint states: standing up from the crouch, '
+                                   'the first command can be a jump.')
+            self._start = self._angles(
+                neutral_feet(self._crouch, SPOT_MICRO, self._foot_x, self._foot_y))
+        way = np.abs(self._angles(self._neutral) - self._start).max()
+        self._stand_up_s = max(self._stand_up_s,
+                               1.5 * way / self._stand_up_speed)    # smoothstep peaks at 1.5
+        self._t0 = now
+        self.destroy_subscription(self._joint_sub)    # 500 Hz in Gazebo
+        return True
+
     def _settle_shift(self, target: np.ndarray, dt: float):
         alpha = min(dt / self._shift_tau, 1.0)
         self._shift = self._shift + alpha * (target - self._shift)
@@ -223,8 +264,17 @@ class GaitNode(Node):
         self._vel = self._vel + np.clip(delta, -limits, limits)
 
     def _publish(self, feet: dict):
+        self._send(self._angles(feet))
+
+    def _angles(self, feet: dict) -> np.ndarray:
         position = (self._body_xy[0] + self._shift[0], self._body_xy[1] + self._shift[1], 0.0)
-        q = body_ik(feet, position, self._rpy, SPOT_MICRO)
+        return body_ik(feet, position, self._rpy, SPOT_MICRO)
+
+    def _send(self, wanted: np.ndarray):
+        q = np.clip(wanted, JOINT_MIN * len(LEGS), JOINT_MAX * len(LEGS))
+        if (q != wanted).any():
+            self.get_logger().warn('Joint angles beyond the limits, clipped.',
+                                   throttle_duration_sec=5.0)
         msg = Float64MultiArray()
         msg.data = [float(v) for v in q]
         self._pub.publish(msg)

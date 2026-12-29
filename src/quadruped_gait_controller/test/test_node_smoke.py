@@ -24,6 +24,8 @@ def test_node_stands_up_then_walks_then_stands():
         node.set_parameters([rclpy.parameter.Parameter(
             'stand_up_duration', rclpy.Parameter.Type.DOUBLE, 0.2)])
         node._stand_up_s = 0.2
+        node._wait_s = 0.0      # no joint states in this test
+        node._stand_up_speed = 10.0
         received = []
         listener = rclpy.create_node('listener')
         listener.create_subscription(
