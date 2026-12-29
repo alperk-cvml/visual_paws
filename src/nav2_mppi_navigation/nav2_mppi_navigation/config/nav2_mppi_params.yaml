@@ -307,7 +307,10 @@ collision_monitor:
     cmd_vel_out_topic: "cmd_vel"
     state_topic: "collision_monitor_state"
     transform_tolerance: 0.2
-    source_timeout: 1000.0
+    # The robot stops when the newest cloud is this old (s, ROS clock, from
+    # the picture's stamp): 0.3 m at full speed. In normal running a cloud got
+    # up to 0.7 s old at 15 clouds/s, 0.8 s at 4 clouds/s.
+    source_timeout: 1.0
     base_shift_correction: true
     stop_pub_timeout: 2.0
     # Was a 0.1 m circle: entirely inside the robot body, so it could never
