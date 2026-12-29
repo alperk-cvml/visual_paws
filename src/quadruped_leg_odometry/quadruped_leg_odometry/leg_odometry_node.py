@@ -60,8 +60,10 @@ class LegOdometryNode(Node):
         # provides one (Gazebo does); fall back to the complementary filter.
         self.declare_parameter('use_imu_orientation', True)
         # Feet within this height (m) of the lowest foot give the first guess
-        # of the body velocity.
-        self.declare_parameter('stance_height_band', 0.008)
+        # of the body velocity. Keep it narrow: at a trot, feet that hop or are
+        # about to land are only a few mm up. A foot on a stone may be left out
+        # here; its motion brings it back in.
+        self.declare_parameter('stance_height_band', 0.004)
         # 1-sigma twist noise (m/s, rad/s) with full stance support.
         self.declare_parameter('twist_linear_stddev', 0.02)
         self.declare_parameter('twist_angular_stddev', 0.01)
