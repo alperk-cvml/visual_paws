@@ -56,6 +56,7 @@ GAIT_LIBRARY: dict[str, dict] = {
         'clearance': 0.02,
         'body_shift_gain': 0.0,
         'body_shift_tau': 0.1,
+        'body_shift_width': 0.0,
         'swing_start': {'FL': 0.5, 'FR': 0.0, 'RL': 0.0, 'RR': 0.5},
     },
     'walk': {
@@ -64,6 +65,7 @@ GAIT_LIBRARY: dict[str, dict] = {
         'clearance': 0.03,
         'body_shift_gain': 0.8,
         'body_shift_tau': 0.08,
+        'body_shift_width': 0.45,
         'swing_start': {'RL': 0.0, 'FL': 0.25, 'RR': 0.5, 'FR': 0.75},
     },
 }
@@ -95,6 +97,7 @@ class GaitParams:
     stance_depth: float = 0.0      # m, sinusoidal push below ground in stance
     body_shift_gain: float = 0.0   # 0..1 of the way toward the support centroid
     body_shift_tau: float = 0.1    # s, low-pass on the body shift
+    body_shift_width: float = 0.0  # of the cycle the shift target is averaged over, 0: not at all
 
     @classmethod
     def from_library(cls, gait: str, **overrides) -> 'GaitParams':
@@ -103,6 +106,7 @@ class GaitParams:
         params = cls(
             duty=entry['duty'], period=entry['period'], clearance=entry['clearance'],
             body_shift_gain=entry['body_shift_gain'], body_shift_tau=entry['body_shift_tau'],
+            body_shift_width=entry['body_shift_width'],
             swing_start=dict(entry['swing_start']))
         for key, value in overrides.items():
             if value is not None:
@@ -150,6 +154,26 @@ class BezierGait:
         if not stance:
             return np.zeros(2)
         return np.mean(stance, axis=0)
+
+    def shift_target(self, phase: float) -> np.ndarray:
+        """Where the body shift heads at a global phase.
+
+        The support centroid jumps when the swing leg changes, and a body that
+        chases the jump rocks. With body_shift_width > 0 it is averaged over that
+        share of the cycle with a raised-cosine weight, body_shift_tau ahead to
+        make up for the low-pass that follows.
+        """
+        p = self.params
+        if p.body_shift_width <= 0.0:
+            return self.support_centroid(phase)
+        u = (np.arange(40) + 0.5) / 40 - 0.5
+        at = (phase + p.body_shift_tau / p.period + p.body_shift_width * u) % 1.0
+        starts = np.array([p.swing_start[leg] for leg in LEGS])
+        stance = (at[:, None] - starts + p.duty) % 1.0 < p.duty
+        feet = np.array([self.neutral[leg][:2] for leg in LEGS])
+        centroids = stance @ feet / np.maximum(stance.sum(axis=1), 1)[:, None]
+        weights = 1.0 + np.cos(2.0 * np.pi * u)
+        return weights @ centroids / weights.sum()
 
     # ── stride planning ────────────────────────────────────────────────
     def stride_vectors(self, vx: float, vy: float, wz: float) -> dict[str, np.ndarray]:
