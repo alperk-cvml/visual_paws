@@ -38,7 +38,8 @@ Leg-kinematics + IMU odometry (**LKO**). One module, two sub-components:
   (inflated ×100 when fewer than two feet are in stance, where the lever arm
   is unobservable). Pose covariance grows with traveled distance and turned
   angle — integrated leg odometry drifts; fuse the twist, not the pose.
-- Assumes `imu_link` is co-located and axis-aligned with `base_link`
+- Turns the IMU into `base_link` axes through TF, so it can be mounted at any
+  angle. Until TF knows its frame, the IMU is not used. In Gazebo nothing turns
   (true in the URDF: `imu_joint` origin is identity).
 - Joint velocities are optional. Left out, with a NaN or all zero, they come from
   the joint angles. A message with a NaN angle is skipped.
