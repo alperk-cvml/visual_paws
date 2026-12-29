@@ -9,6 +9,7 @@
 #include "../src/stereo_rules.hpp"
 
 using localization_cuvslam::is_new_pose;
+using localization_cuvslam::level_place;
 using localization_cuvslam::map_from_base;
 using localization_cuvslam::stereo_pair;
 using localization_cuvslam::Tracking;
@@ -30,6 +31,26 @@ sensor_msgs::msg::CameraInfo camera_info(double tx)
 
 const auto kLeft = camera_info(0.0);
 const auto kRight = camera_info(-528.0 * 0.12);
+
+Eigen::Matrix3d rpy(double roll, double pitch, double yaw)
+{
+  return (Eigen::AngleAxisd(yaw, Eigen::Vector3d::UnitZ()) *
+         Eigen::AngleAxisd(pitch, Eigen::Vector3d::UnitY()) *
+         Eigen::AngleAxisd(roll, Eigen::Vector3d::UnitX())).toRotationMatrix();
+}
+
+Eigen::Isometry3d pose_of(double roll, double pitch, double yaw, Eigen::Vector3d at = {0, 0, 0})
+{
+  Eigen::Isometry3d out = Eigen::Isometry3d::Identity();
+  out.linear() = rpy(roll, pitch, yaw);
+  out.translation() = at;
+  return out;
+}
+
+double heading(const Eigen::Isometry3d & p) {return std::atan2(p.linear()(1, 0), p.linear()(0, 0));}
+
+// base_link at the first picture: the camera is at the origin, 12.5 cm in front of it
+const Eigen::Isometry3d kFirst = pose_of(0, 0, 0, {-0.125, 0.0, -0.014});
 
 }  // namespace
 
@@ -157,4 +178,38 @@ TEST(Lost, ATurnTheRobotCannotMakeIsAJumpToo)
   EXPECT_NEAR(unseen.radians(), 0.3, 1e-9);
   EXPECT_NEAR(unseen.metres(), 0.0, 1e-12);
   EXPECT_EQ(unseen.update(0.3, true, at(0, 0, 0, 0.50)), Tracking::kGood);
+}
+
+// ── level start ───────────────────────────────────────────────────────────
+
+class LevelStart : public ::testing::TestWithParam<std::pair<double, double>> {};
+
+TEST_P(LevelStart, TheFirstPoseLeansLikeTheRobotAndLooksAlongX)
+{
+  const auto [roll, pitch] = GetParam();
+  // odom is somewhere else and turned: only its roll and pitch count
+  const auto odom_from_base = pose_of(roll, pitch, 2.1, {7.0, -3.0, 0.2});
+
+  const auto place = level_place(kFirst, odom_from_base);
+  const auto placed = place * kFirst;
+
+  EXPECT_TRUE(placed.linear().isApprox(rpy(roll, pitch, 0), 1e-9)) << placed.matrix();
+  // The camera stays at the origin
+  EXPECT_LT((placed * Eigen::Vector3d(0.125, 0.0, 0.014)).norm(), 1e-9);
+  // What is seen from the level robot later is level in the map
+  const Eigen::Isometry3d upright = kFirst * pose_of(roll, pitch, 0).inverse();
+  EXPECT_TRUE((place * upright).linear().isApprox(Eigen::Matrix3d::Identity(), 1e-9));
+}
+
+INSTANTIATE_TEST_SUITE_P(Leans, LevelStart, ::testing::Values(
+    std::pair{0.0, 0.0}, std::pair{0.2, 0.0}, std::pair{0.0, -0.3},
+    std::pair{0.35, 0.25}, std::pair{-0.35, 0.25}));
+
+TEST(LevelStartPlace, ACameraMountedAtAnAngleDoesNotTiltTheMap)
+{
+  // The camera looks 0.3 rad down and 0.5 rad to the left; the map starts along its view
+  const auto base = pose_of(0.0, 0.3, 0.5).inverse();
+  const auto placed = level_place(base, pose_of(0.0, 0.0, 1.0)) * base;
+  EXPECT_NEAR(placed.linear()(2, 2), 1.0, 1e-9);
+  EXPECT_NEAR(heading(placed), heading(base), 1e-9);
 }

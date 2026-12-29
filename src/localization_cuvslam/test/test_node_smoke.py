@@ -7,6 +7,7 @@ outside a ROS environment.
 """
 
 import ctypes
+import math
 import subprocess
 import time
 
@@ -47,6 +48,49 @@ def _messages(picture, side, stamp):
     tx = -FX * BASELINE if side == 'right' else 0.0
     info.p = [FX, 0.0, 319.5, tx, 0.0, FX, 179.5, 0.0, 0.0, 0.0, 1.0, 0.0]
     return image, info
+
+
+@pytest.mark.skipif(not _gpu(), reason='cuVSLAM needs an NVIDIA GPU')
+def test_the_map_starts_level_when_the_robot_leans():
+    rclpy.init()
+    executable = get_package_prefix('localization_cuvslam') + '/lib/localization_cuvslam/cuvslam_node'
+    process = subprocess.Popen([executable])
+    try:
+        driver = rclpy.create_node('cuvslam_level_test_driver')
+        pubs = {side: (driver.create_publisher(Image, f'/stereo/{side}/image_rect', 10),
+                       driver.create_publisher(CameraInfo, f'/stereo/{side}/camera_info', 10))
+                for side in ('left', 'right')}
+        got = []
+        driver.create_subscription(Odometry, '/odom_slam', got.append, 10)
+        mount = TransformStamped()
+        mount.header.frame_id, mount.child_frame_id = 'base_link', FRAME
+        mount.transform.translation.x = 0.2
+        q = mount.transform.rotation
+        q.x, q.y, q.z, q.w = -0.5, 0.5, -0.5, 0.5
+        leaning = TransformStamped()  # nose down by 0.2 rad
+        leaning.header.frame_id, leaning.child_frame_id = 'odom', 'base_link'
+        leaning.transform.rotation.y, leaning.transform.rotation.w = math.sin(0.1), math.cos(0.1)
+        StaticTransformBroadcaster(driver).sendTransform([mount, leaning])
+        left, right = _wall()
+        end = time.monotonic() + 10.0
+        while time.monotonic() < end and len(got) < 3:
+            stamp = driver.get_clock().now().to_msg()
+            for side, picture in zip(('left', 'right'), (left, right)):
+                for publisher, message in zip(pubs[side], _messages(picture, side, stamp)):
+                    publisher.publish(message)
+            due = time.monotonic() + 0.1
+            while time.monotonic() < due:
+                rclpy.spin_once(driver, timeout_sec=0.01)
+        assert got, 'no /odom_slam within 10 s'
+        o = got[-1].pose.pose.orientation
+        assert (o.x, o.y, o.z, o.w) == pytest.approx((0.0, math.sin(0.1), 0.0, math.cos(0.1)), abs=1e-3)
+        # The camera stays at the origin of the map, so the body is behind and above it.
+        at = got[-1].pose.pose.position
+        assert (at.x, at.y, at.z) == pytest.approx((-0.2 * math.cos(0.2), 0.0, 0.2 * math.sin(0.2)), abs=0.01)
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
+        rclpy.shutdown()
 
 
 @pytest.mark.skipif(not _gpu(), reason='cuVSLAM needs an NVIDIA GPU')

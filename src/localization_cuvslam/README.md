@@ -4,7 +4,7 @@ A second localization backend: stereo visual odometry on [NVIDIA cuVSLAM](https:
 
 | Topic | Content |
 |---|---|
-| `/odom_slam` | `nav_msgs/Odometry`, `map` → `base_link`. The map starts at the first camera pose (x forward, y left, z up). No twist |
+| `/odom_slam` | `nav_msgs/Odometry`, `map` → `base_link`. The map starts at the first camera pose (x forward, y left, z up), level like `odom` ([below](#level-start)). No twist |
 | TF `map` → `base_link` | Only with `localization_mode:=offline_video` |
 
 Input: a rectified pair with equal stamps (`/stereo/{left,right}/image_rect`: mono8, or any colour `cv_bridge` can turn grey) and both `camera_info`. Intrinsics and baseline come from `P`; there is no settings file. The place of the camera on the robot comes from TF, through the `frame_id` of the left picture, which must be an optical frame.
@@ -31,6 +31,10 @@ The IMU is not used. In a simulated mine it made the path worse: drift over 10 m
 | Licence of the library | GPL-3.0 | NVIDIA Community License, NVIDIA hardware only |
 
 Run one of them, never both: they publish the same topic.
+
+## Level start
+
+cuVSLAM starts the map along the camera, however the robot leans at that moment, and a leaning map tilts the flat ground ahead. At the first pose the node reads `odom -> base_link` for that picture and turns the map by its roll and pitch, so `map` is level like `odom`. Origin and heading stay those of the first picture. In `slam` mode it waits up to 0.5 s for that transform, once; without it, and in `offline_video` mode, the map starts along the camera. `map` starts only as level as `odom -> base_link` is at that picture.
 
 ## Lost tracking
 

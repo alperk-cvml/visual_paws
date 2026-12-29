@@ -24,6 +24,7 @@ NODE_ARGUMENTS = (
     ('max_turn_rate', '3.0', 'rad/s, the same for turns'),
     ('map_frame', 'map', 'Map frame ID'),
     ('base_frame', 'base_link', 'Base link frame ID'),
+    ('odom_frame', 'odom', 'Level frame that gives roll and pitch of the map at the first pose'),
     ('use_sim_time', 'true', 'Use simulation (Gazebo) clock'),
 )
 

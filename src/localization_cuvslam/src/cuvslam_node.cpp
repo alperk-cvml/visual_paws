@@ -36,6 +36,7 @@ public:
     publish_tf_(declare_parameter("publish_tf", false)),
     map_frame_(declare_parameter("map_frame", "map")),
     base_frame_(declare_parameter("base_frame", "base_link")),
+    odom_frame_(declare_parameter("odom_frame", "odom")),
     unseen_(max_speed_, max_turn_rate_),
     tf_buffer_(get_clock()),
     tf_listener_(std::make_unique<tf2_ros::TransformListener>(tf_buffer_)),
@@ -67,6 +68,8 @@ private:
       RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000, "Waiting for both camera_info topics");
       return false;
     }
+    // Gone after the first start: the clock went back
+    if (!tf_listener_) {tf_listener_ = std::make_unique<tf2_ros::TransformListener>(tf_buffer_);}
     try {
       optical_from_base_ = tf2::transformToEigen(
         tf_buffer_.lookupTransform(optical_frame, base_frame_, tf2::TimePointZero));
@@ -87,8 +90,8 @@ private:
     config.rectified_stereo_camera = true;
     odometry_ = std::make_unique<cuvslam::Odometry>(
       cuvslam::Rig{{camera(pair_.left, 0.0), camera(pair_.right, pair_.baseline)}, {}}, config);
+    place_.reset();  // a new map: levelled again at its first pose
     // The camera is fixed to the robot and its intrinsics do not change: stop listening.
-    tf_listener_.reset();
     info_sub_[0].reset();
     info_sub_[1].reset();
     RCLCPP_INFO(get_logger(), "Tracking %dx%d, fx %.2f, baseline %.4f m",
@@ -172,7 +175,30 @@ private:
     }
     lost_ = false;
     ++poses_;
-    publish(stamp, map_from_base(start_from_optical, optical_from_base_));
+    const auto pose = map_from_base(start_from_optical, optical_from_base_);
+    if (!place_) {
+      level_map(pose, stamp);
+    }
+    publish(stamp, *place_ * pose);
+  }
+
+  /// The map frame is level like odom, even if the robot leans at the first picture
+  void level_map(const Eigen::Isometry3d & pose, const rclcpp::Time & stamp)
+  {
+    place_ = Eigen::Isometry3d::Identity();
+    try {
+      // Whoever publishes map -> base_link here has no odom to wait for
+      const auto wait = std::chrono::milliseconds(publish_tf_ ? 0 : 500);
+      const auto odom_from_base = tf2::transformToEigen(
+        tf_buffer_.lookupTransform(odom_frame_, base_frame_, stamp, wait));
+      place_ = level_place(pose, odom_from_base);
+      const Eigen::Vector3d up = odom_from_base.linear().row(2);  // z of odom in base_link
+      RCLCPP_INFO(get_logger(), "The map starts level: the robot leans %.1f degrees at the first picture",
+        std::atan2(up.head<2>().norm(), up.z()) * 180.0 / M_PI);
+    } catch (const tf2::TransformException & e) {
+      RCLCPP_WARN(get_logger(), "The map starts along the camera and leans as the robot does now, no odometry (%s)", e.what());
+    }
+    tf_listener_.reset();  // nothing else is looked up
   }
 
   void publish(const rclcpp::Time & stamp, const Eigen::Isometry3d & map_from_base)
@@ -199,7 +225,8 @@ private:
 
   const double max_speed_, max_turn_rate_;
   const bool publish_tf_;
-  const std::string map_frame_, base_frame_;
+  const std::string map_frame_, base_frame_, odom_frame_;
+  std::optional<Eigen::Isometry3d> place_;  // of the map, set at the first pose
 
   std::unique_ptr<cuvslam::Odometry> odometry_;
   StereoPair pair_;

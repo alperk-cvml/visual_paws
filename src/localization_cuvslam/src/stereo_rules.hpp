@@ -4,6 +4,7 @@
 #include <Eigen/Geometry>
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <optional>
 #include <sensor_msgs/msg/camera_info.hpp>
 #include <stdexcept>
@@ -49,6 +50,22 @@ inline Eigen::Isometry3d map_from_base(
   Eigen::Isometry3d map_from_start = Eigen::Isometry3d::Identity();
   map_from_start.linear() << 0, 0, 1, -1, 0, 0, 0, -1, 0;
   return map_from_start * start_from_optical * optical_from_base;
+}
+
+/// Where the map has to stand so that the robot leans in it as it does in odom, which is level.
+/// cuVSLAM starts the map along the camera, however the robot leans. The origin and the heading stay as map_from_base gives them.
+/// @param pose            base_link in the map as map_from_base gives it
+/// @param odom_from_base  base_link in odom at the same picture
+inline Eigen::Isometry3d level_place(
+  const Eigen::Isometry3d & pose, const Eigen::Isometry3d & odom_from_base)
+{
+  const auto heading = [](const Eigen::Isometry3d & p) {
+      return std::atan2(p.linear()(1, 0), p.linear()(0, 0));
+    };
+  const Eigen::AngleAxisd turn(heading(pose) - heading(odom_from_base), Eigen::Vector3d::UnitZ());
+  Eigen::Isometry3d place = Eigen::Isometry3d::Identity();
+  place.linear() = turn * odom_from_base.linear() * pose.linear().transpose();
+  return place;
 }
 
 /// False for a pose cuVSLAM only repeats, as after black pictures: it marks that with a covariance of zeros.
