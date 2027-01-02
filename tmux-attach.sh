@@ -21,6 +21,7 @@ CONTAINERS=(
   depth_comparison
   stereo_depth
   localization
+  localization_cuvslam
   lidar_odometry
   nav2_mppi_navigation
   quadruped_gait_controller

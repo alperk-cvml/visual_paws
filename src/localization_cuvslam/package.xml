@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>localization_cuvslam</name>
+  <version>0.0.1</version>
+  <description>Stereo visual odometry on NVIDIA cuVSLAM, a second backend for /odom_slam beside ORB-SLAM3</description>
+
+  <maintainer email="you@yourdomain.com">you</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>tf2_eigen</depend>
+  <depend>cv_bridge</depend>
+  <depend>message_filters</depend>
+
+  <exec_depend>robot_localization</exec_depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
+  <test_depend>ament_cmake_pytest</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
