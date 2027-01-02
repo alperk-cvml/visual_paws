@@ -59,6 +59,8 @@ class LegOdometryNode(Node):
         # Prefer the orientation quaternion in the Imu message when the source
         # provides one (Gazebo does); fall back to the complementary filter.
         self.declare_parameter('use_imu_orientation', True)
+        # Largest turn rate (rad/s) taken for a gyro bias while the robot rests.
+        self.declare_parameter('gyro_bias_limit', 0.02)
         # Feet within this height (m) of the lowest foot give the first guess
         # of the body velocity. Keep it narrow: at a trot, feet that hop or are
         # about to land are only a few mm up. A foot on a stone may be left out
@@ -86,7 +88,8 @@ class LegOdometryNode(Node):
 
         # ── State ────────────────────────────────────────────────────────
         self._attitude = ComplementaryAttitude(
-            accel_gain=float(p('imu_attitude_gain').value))
+            accel_gain=float(p('imu_attitude_gain').value),
+            gyro_bias_limit=float(p('gyro_bias_limit').value))
         self._q_ob = np.array([1.0, 0.0, 0.0, 0.0])   # base→odom rotation
         self._have_attitude = False
         self._omega = np.zeros(3)                     # body angular velocity
@@ -160,6 +163,13 @@ class LegOdometryNode(Node):
         gyro = np.array([msg.angular_velocity.x,
                          msg.angular_velocity.y,
                          msg.angular_velocity.z])
+        accel = np.array([msg.linear_acceleration.x,
+                          msg.linear_acceleration.y,
+                          msg.linear_acceleration.z])
+        dt = 0.0
+        if self._last_imu_stamp is not None:
+            dt = (stamp - self._last_imu_stamp).nanoseconds * 1e-9
+        gyro = self._attitude.gyro_bias.update(gyro, accel, dt)
         self._omega = gyro
 
         o = msg.orientation
@@ -172,15 +182,9 @@ class LegOdometryNode(Node):
             self._q_ob = np.array([o.w, o.x, o.y, o.z])
             self._attitude.q = self._q_ob.copy()
             self._have_attitude = True
-        else:
-            if self._last_imu_stamp is not None:
-                dt = (stamp - self._last_imu_stamp).nanoseconds * 1e-9
-                if 0.0 < dt < 0.5:
-                    accel = np.array([msg.linear_acceleration.x,
-                                      msg.linear_acceleration.y,
-                                      msg.linear_acceleration.z])
-                    self._q_ob = self._attitude.update(gyro, accel, dt)
-                    self._have_attitude = True
+        elif 0.0 < dt < 0.5:
+            self._q_ob = self._attitude.update(gyro, accel, dt)
+            self._have_attitude = True
         self._last_imu_stamp = stamp
 
     # ── Leg-odometry sub-component ──────────────────────────────────────
