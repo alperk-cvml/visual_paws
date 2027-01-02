@@ -67,7 +67,7 @@ def test_wrong_guess_is_gone_after_two_steps(heading_deg):
         feet, before = (np.array([trot_foot(leg, k / RATE, speed) for leg in LEGS])
                         for k in (i, i - 1))
         vel = (feet - before) * RATE
-        low = feet[:, 2] < feet[:, 2].min() + 0.008    # stance_height_band
+        low = feet[:, 2] < feet[:, 2].min() + 0.004    # stance_height_band
         lowest = body_velocity_from_stance(list(feet[low]), list(vel[low]), np.zeros(3))
         v, _ = est.update(feet, vel, np.zeros(3), 1 / RATE, lowest)
         if i > 2 * PERIOD * RATE:

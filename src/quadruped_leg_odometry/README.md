@@ -15,7 +15,7 @@ Leg-kinematics + IMU odometry (**LKO**). One module, two sub-components:
   `v_base = -(ω × p_foot + J q̇)`. Stance feet are detected by their motion: a
   foot stands when the `v_base` it implies fits a first guess of the body
   velocity, which comes from the lowest feet along gravity
-  (`stance_height_band`), smoothed over 0.2 s. The estimates are averaged and
+  (`stance_height_band`, 4 mm), smoothed over 0.2 s. The estimates are averaged and
   integrated with the IMU attitude into an odometry pose.
 
 ```
