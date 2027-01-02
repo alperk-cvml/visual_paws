@@ -57,9 +57,8 @@ controller_server:
       # the robot brakes at 3 m/s^2 and turns at 1.9 rad/s while the gait
       # ramps at 0.6 m/s^2 and clamps yaw to 1.2 rad/s, the executed path
       # overshoots the planned one and swings wide into obstacles.
-      #   vx: trot stride cap max_step_length 0.10 m over a 0.28 s stance
-      #       -> ~0.36 m/s straight, less when turning (strides shrink
-      #       together). 0.3 leaves margin.
+      #   vx: the gait clamps forward speed at max_vx 0.2 m/s, because the
+      #       trot slows down beyond that on ST3215 servos.
       #   ax: gait linear_accel 0.6 m/s^2; az: angular_accel 2.5 rad/s^2.
       # open_loop: accelerate from the last command, not from measured speed.
       # MPPI clamps each command to the starting speed + ax_max * model_dt
@@ -74,7 +73,7 @@ controller_server:
       vx_std: 0.2
       vy_std: 0.2
       wz_std: 0.4
-      vx_max: 0.3
+      vx_max: 0.2
       vx_min: -0.2
       vy_max: 0.0      # set to 0.25 (gait max_vy) for "Omni" motion model
       wz_max: 1.0      # gait clamps at 1.2 rad/s
@@ -277,7 +276,7 @@ velocity_smoother:
     scale_velocities: false
     feedback: "OPEN_LOOP"   # does not require /odom topic
     # Same limits as MPPI (FollowPath) and the gait controller.
-    max_velocity: [0.3, 0.0, 1.0]
+    max_velocity: [0.2, 0.0, 1.0]
     min_velocity: [-0.2, 0.0, -1.0]
     max_accel: [0.6, 0.0, 2.5]
     max_decel: [-0.6, 0.0, -2.5]
@@ -308,7 +307,7 @@ collision_monitor:
     state_topic: "collision_monitor_state"
     transform_tolerance: 0.2
     # The robot stops when the newest cloud is this old (s, ROS clock, from
-    # the picture's stamp): 0.3 m at full speed. In normal running a cloud got
+    # the picture's stamp): 0.2 m at full speed. In normal running a cloud got
     # up to 0.7 s old at 15 clouds/s, 0.8 s at 4 clouds/s.
     source_timeout: 1.0
     base_shift_correction: true

@@ -5,12 +5,16 @@ The main node (``backend``) publishes the canonical /depth/image_raw,
 ``compare_backend`` set, a second node publishes the other backend under
 /stereo_depth/<backend>/ for side-by-side scoring only (nothing downstream
 reads it). ``evaluate`` scores everything published against the Gazebo
-ground truth per range bin.
+ground truth per range bin and checks each backend against its own limits in
+``config/thresholds.json``.
 
 String sentinels stand in for "unset" because ros2 launch rejects empty
 argument values: compare_backend:=none, summary_path:=none.
 """
 
+import os
+
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
@@ -36,7 +40,7 @@ def _nodes(context):
     nodes = [Node(
         package='stereo_depth', executable='stereo_depth', name='stereo_depth',
         output='screen', parameters=[dict(common, backend=backend)])]
-    estimates = ['/depth/image_raw']
+    estimates, estimate_backends = ['/depth/image_raw'], [backend]
     if compare != 'none' and compare != backend:
         prefix = f'/stereo_depth/{compare}'
         nodes.append(Node(
@@ -48,6 +52,7 @@ def _nodes(context):
                 output_confidence_topic=f'{prefix}/confidence',
                 output_camera_info_topic=f'{prefix}/camera_info')]))
         estimates.append(f'{prefix}/image_raw')
+        estimate_backends.append(compare)
     if get('evaluate').lower() == 'true':
         summary = get('summary_path')
         nodes.append(Node(
@@ -57,6 +62,9 @@ def _nodes(context):
                 'use_sim_time': common['use_sim_time'],
                 'reference_topic': get('reference_topic'),
                 'estimate_topics': estimates,
+                'estimate_backends': estimate_backends,
+                'thresholds_path': os.path.join(
+                    get_package_share_directory('stereo_depth'), 'config', 'thresholds.json'),
                 'summary_path': '' if summary == 'none' else summary,
             }]))
     return nodes

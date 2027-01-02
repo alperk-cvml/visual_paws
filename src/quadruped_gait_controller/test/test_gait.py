@@ -191,8 +191,8 @@ def test_support_centroid_trot_is_zero():
 
 def test_library_defaults_and_overrides():
     walk = GaitParams.from_library('walk')
-    assert walk.duty == 0.75 and walk.period == 1.0 and walk.body_shift_gain == 0.8
+    assert walk.duty == 0.75 and walk.period == 1.4 and walk.body_shift_gain == 0.8
     trot = GaitParams.from_library('trot', period=None, clearance=0.05)
     assert trot.period == GAIT_LIBRARY['trot']['period']
     assert trot.clearance == 0.05
-    assert trot.duty == 0.7
+    assert trot.duty == 0.6

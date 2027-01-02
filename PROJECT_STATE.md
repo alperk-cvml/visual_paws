@@ -74,20 +74,20 @@
 ### 4.3 Point Cloud & Mapping (`src/dept_image_proc/`, `src/elevation_mapping_cupy_pkg/`)
 - `depth_image_proc` converts `/depth/image_raw` + `/depth/camera_info` → `/depth/points` in the source optical frame with original timestamps preserved.
 - `elevation_mapping_cupy` (vendored ANYbotics upstream under `src/elevation_mapping_cupy_pkg/repo` + wrapper `simple_elevation_mapping_cupy`) builds GPU elevation, variance, and CNN traversability layers.
-- **Actual vs. documented config:** `elevation_mapping.yaml` currently runs **`map_length: 20.0` m at `resolution: 0.1` m** (in `map` frame), rather than the `3.0 m × 3.0 m @ 0.05 m` listed in older docs and compose env defaults (reconciliation scheduled for stereo Step 6).
-- **Traversability grid:** `grid_map_visualization.yaml` publishes a graded `/occupancy_grid` from the CNN `traversability` layer with `data_min: 0.85` (≤ ~1.5 cm step free) and `data_max: 0.55` (≥ ~5 cm step or ≥ 10° slope lethal), tuned to Spot Micro's 20 mm foot clearance. A dedicated `src/traversability_estimation/` package does **not** exist yet.
+- **Map size:** `elevation_mapping.yaml` runs **`map_length: 8.0` m at `resolution: 0.05` m** (in `map` frame). The compose defaults `MAP_LENGTH_X/Y` and `MAP_RESOLUTION` are not read by the node. Open problem (2026-12-29): with `sgbm` depth, Nav2 around the easy passage timed out in 4 of 7 runs on this map, and in 1 of 3 on 8 m / 0.10 m, so cell size alone is not the cause (20 m maps passed 5 of 5; too few runs to rule out a map effect). SGBM height spikes become false lethal cells on open floor, and the global plan flips between routes (17-20 flips in the two recorded failures, 3-9 in the passes). Cutting depth off at 2.5 m did not remove the false cells.
+- **Traversability grid:** `grid_map_visualization.yaml` publishes a graded `/occupancy_grid` from the CNN `traversability` layer with `data_min: 0.85` (≤ ~1.5 cm step free) and `data_max: 0.55` (≥ ~5 cm step or, on 5 cm cells, ~15° slope lethal; 10° was lethal on 10 cm cells), tuned to Spot Micro's 20 mm foot clearance. A dedicated `src/traversability_estimation/` package does **not** exist yet.
 - Legacy package `src/elevation_mapping/` remains in `src/` (superseded by `elevation_mapping_cupy_pkg`).
 
 ### 4.4 Planning & Control (`src/nav2_mppi_navigation/`)
 - Integrated and running on the stereo sim (`docker-compose-stereo-sim-nav.yaml`).
-- **MPPI:** 1800 rollouts, 56 steps × 0.05 s (2.8 s horizon), `open_loop: true` (avoids lag-induced speed pinning), velocity/acceleration limits matched to the gait (`vx_max: 0.3`, `vx_min: -0.2`, `wz_max: 1.0`, `ax_max: 0.6`, `az_max: 2.5`), `odom_topic` and `pointcloud_topic` parameterized at launch.
+- **MPPI:** 1800 rollouts, 56 steps × 0.05 s (2.8 s horizon), `open_loop: true` (avoids lag-induced speed pinning), velocity/acceleration limits matched to the gait (`vx_max: 0.2`, `vx_min: -0.2`, `wz_max: 1.0`, `ax_max: 0.6`, `az_max: 2.5`), `odom_topic` and `pointcloud_topic` parameterized at launch.
 - **Costmaps:** Local 4×4 m and global 15×15 m rolling windows at 0.05 m resolution, `trinary_costmap: false` (preserves graded traversability costs), footprint `0.40 × 0.30 m`, inflation radius `0.55 m`.
 - **Collision monitor:** Active in command chain (`velocity_smoother → collision_monitor → /cmd_vel`) with a `0.46 × 0.36 m` stop box filtering the live depth point cloud (`z ∈ [-0.11, 0.5]` m in `base_link`).
 - **Open items:** Motion model is still `DiffDrive` (`vy_max: 0.0`) rather than `Omni`; global planner is `NavfnPlanner` rather than `SmacPlannerLattice`; QGroundControl/MAVLink bridge is planned.
 
 ### 4.5 Kinematics & Locomotion (`src/quadruped_kinematics/`, `src/quadruped_gait_controller/`, `src/quadruped_test_controller/`)
 - `quadruped_kinematics`: Pure-numpy Spot Micro geometry (`SPOT_MICRO`), closed-form leg IK/FK/Jacobian, whole-body IK, and `JOINT_ORDER` contract. Tested directly against `quadruped.urdf.xacro`.
-- `quadruped_gait_controller`: 100 Hz Bézier-swing `trot` (0.4 s cycle, duty 0.70, 20 mm lift; default) and `walk` (1.0 s crawl, duty 0.75, 30 mm lift, CoM shift). Publishes joint commands only. `GAIT_BODY_X=-0.011` compensates for the 229 g ZED 2i on the head.
+- `quadruped_gait_controller`: 100 Hz Bézier-swing `trot` (0.4 s cycle, duty 0.60, 20 mm lift; default) and `walk` (1.4 s crawl, duty 0.75, 20 mm lift, CoM shift). Publishes joint commands only. `GAIT_BODY_X=-0.011` compensates for the 229 g ZED 2i on the head.
 - `quadruped_test_controller`: Keyboard teleop (`W/A/S/D`, `Q/E`) in tmux.
 - `src/mechdog_gazebo/` holds legacy URDF files.
 
@@ -148,5 +148,5 @@ As of 2026-12-18, `main` has unstaged modifications and new files implementing t
 2. **Stereo Step 3 (`zed_camera`):** Build and pin the ZED SDK + `zed-ros2-wrapper` container for ROS 2 Jazzy / JetPack 6; update sim rig intrinsics and IMU extrinsics once hardware calibration is read.
 3. **Stereo Step 4 (Localization):** Wire ORB-SLAM3 onto stereo topics (RGBD first, then `STEREO` / `IMU_STEREO`) and switch `ekf_local.yaml` from `/odom_ground_truth` to `/odom_lko`.
 4. **Stereo Step 5 (Real-data calibration):** Record ZED SVO2 footage at robot height and fit `stereo_depth`'s `gt_noise` parameters to real residuals.
-5. **Stereo Step 6 (Mapping & Traversability):** Reconcile elevation-map size/resolution (`20 m @ 0.10 m` vs. `3–10 m @ 0.05 m`), feed stereo confidence into variance weighting, and decide whether to keep the CNN traversability layer or implement standalone `traversability_estimation`.
+5. **Stereo Step 6 (Mapping & Traversability):** Fix Nav2 on the 8 m / 5 cm map with `sgbm` depth, feed stereo confidence into variance weighting, and decide whether to keep the CNN traversability layer or implement standalone `traversability_estimation`.
 6. **Navigation & Sim tuning:** Switch MPPI from `DiffDrive` to `Omni` (`vy_max: 0.25`) if lateral stepping is desired; optionally decimate the 131k-triangle `v0_geometry` collision mesh to improve Gazebo RTF above 0.20×; decide when to drop `monocular_depth` from root `docker-compose.yaml` so stereo can become the default rig.

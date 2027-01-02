@@ -136,9 +136,10 @@
   <xacro:property name="knee_min"      value="-2.7"/>
   <xacro:property name="knee_max"      value="-0.35"/>
 
-  <!-- 35 kg·cm class hobby servo: ~3.4 N·m stall, ~0.15 s / 60° -->
-  <xacro:property name="joint_effort"   value="3.4"/>
-  <xacro:property name="joint_velocity" value="7.0"/>
+  <!-- ST3215 serial bus servo, 12 V version: 30 kg·cm stall, 0.222 s / 60°
+       no-load (Waveshare). Both are best-case figures at 12 V. -->
+  <xacro:property name="joint_effort"   value="2.94"/>
+  <xacro:property name="joint_velocity" value="4.72"/>
   <xacro:property name="joint_damping"  value="0.02"/>
   <xacro:property name="joint_friction" value="0.02"/>
 

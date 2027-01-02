@@ -8,7 +8,7 @@ gait_controller:
     cmd_vel_timeout: 0.5       # s without /cmd_vel before stopping
 
     # Command clamps and ramps
-    max_vx: 0.4                # m/s
+    max_vx: 0.2                # m/s; the trot slows down beyond this on ST3215 servos
     max_vy: 0.25               # m/s
     max_wz: 1.2                # rad/s
     linear_accel: 0.6          # m/s^2
@@ -16,7 +16,7 @@ gait_controller:
 
     # Gait. Each gait_type carries tuned defaults (see gait.py GAIT_LIBRARY);
     # a zero here keeps that default, a positive value overrides it.
-    gait_type: trot            # trot (0.4 s, duty 0.7) | walk (1.0 s crawl, duty 0.75, body shift)
+    gait_type: trot            # trot (0.4 s, duty 0.6) | walk (1.4 s crawl, duty 0.75, body shift)
     period: 0.0                # s per full cycle
     duty: 0.0                  # stance fraction of the cycle
     swing_clearance: 0.0       # m foot lift

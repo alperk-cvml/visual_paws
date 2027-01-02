@@ -80,7 +80,8 @@
     mahalanobis_thresh: 100.0
     map_acquire_fps: 5.0
     map_frame: map
-    map_length: 20.0
+    # 8 m x 8 m centred on the robot: covers the ~3.5 m useful stereo range.
+    map_length: 8.0
     masked_replace_service_mask_layer_name: mask
     max_drift: 0.1
     max_height_range: 10.5
@@ -101,7 +102,11 @@
     ramped_height_range_b: 1.0
     ramped_height_range_c: 0.2
     recordable_fps: 3.0
-    resolution: 0.1
+    # The traversability filter works on height differences between cells, so
+    # this value sets how steep a slope looks. From the filter's weights, at
+    # 0.10 m -> 0.05 m: 5 deg 0.63 -> 0.80, 10 deg 0.40 -> 0.63, 15 deg
+    # 0.25 -> 0.50. Height steps read the same at both.
+    resolution: 0.05
     safe_min_thresh: 0.4
     safe_thresh: 0.7
     save_map_default_topic: elevation_map

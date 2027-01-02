@@ -46,8 +46,21 @@ Headless check (2026-11-19, textured `v0_geometry`, robot walking the easy lane,
 
 `gt_noise` bias is ≤ 2 cm out to 10 m. `sgbm` has a positive bias that grows with range (+8 cm at 3–5 m, +22 cm at 5–10 m).
 
+### Limits
+
+`config/thresholds.json` holds separate limits for `gt_noise` and `sgbm`, per range bin out to 5 m. The launch file checks each topic against the limits of the backend that produced it. The summary then carries `backend`, `passed` and `failures`, and the log ends with PASS or FAIL. A limited bin that was never scored counts as a failure, so a run must see depth out to 5 m to pass.
+
+The limits come from headless runs on 2026-12-29 (walking the moderate lane, and Nav2 around the easy passage). `gt_noise`: the worst of two runs plus about 25 % on RMSE. `sgbm` varies much more between runs, so its limits are the worst of ten runs plus about 25 % on RMSE and bias, where that is wider than the first two-run limits. The `sgbm` limits at 2–3 m and the bias limit at 3–5 m come from one run in which the robot stood still for a minute, so they only catch large regressions there. All limits are for simulation. They say nothing about real ZED depth.
+
+| range | `gt_noise` RMSE, measured → limit | `sgbm` RMSE, measured → limit |
+|---|---|---|
+| 0.3–1 m | 1.7 → 2.2 mm | 46 → 58 mm |
+| 1–2 m | 9.4 → 12 mm | 66 → 83 mm |
+| 2–3 m | 33 → 40 mm | 209 → 260 mm |
+| 3–5 m | 102 → 130 mm | 490 → 610 mm |
+
 ## Run
 
-Part of the stereo simulation profile: `docker compose --env-file stereo-sim.env -f docker-compose-stereo-sim.yaml up -d --build`. To score SGBM side by side, set `STEREO_DEPTH_COMPARE_BACKEND=sgbm`; it publishes under `/stereo_depth/sgbm/` only, and nothing downstream reads it.
+Part of the stereo simulation profile: `docker compose --env-file stereo-sim.env -f docker-compose-stereo-sim.yaml up -d --build`. `gt_noise` is the source by default. For the stress run, where `sgbm` publishes `/depth/image_raw` and feeds the elevation map, add `--env-file sgbm-stress.env` after `stereo-sim.env`. To only score SGBM side by side, set `STEREO_DEPTH_COMPARE_BACKEND=sgbm`; it publishes under `/stereo_depth/sgbm/` only, and nothing downstream reads it.
 
 Not included in the root `docker-compose.yaml`: that stack runs `monocular_depth`, which publishes `/depth/image_raw` too, and two publishers on one depth topic is exactly the conflict to avoid.

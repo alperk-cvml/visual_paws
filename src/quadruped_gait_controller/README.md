@@ -24,8 +24,8 @@ Joint order is `quadruped_kinematics.JOINT_ORDER`, the same list as
 
 | `gait_type` | Cycle | Duty | Swing | Body shift | Use |
 |---|---|---|---|---|---|
-| `trot` (default) | 0.4 s | 0.70 | 0.12 s, 20 mm lift | off | Everyday locomotion: 0.2–0.3 m/s, turns and strafes cleanly |
-| `walk` | 1.0 s | 0.75 | 0.25 s, 30 mm lift | 0.8 into the support triangle | Slow, statically stable crawl (Spot Micro's 8-phase walk, made continuous) |
+| `trot` (default) | 0.4 s | 0.60 | 0.16 s, 20 mm lift | off | Everyday locomotion: up to 0.2 m/s, turns and strafes cleanly |
+| `walk` | 1.4 s | 0.75 | 0.35 s, 20 mm lift | 0.8 into the support triangle | Slow, statically stable crawl (Spot Micro's 8-phase walk, made continuous) |
 
 - **Stance**: the foot sweeps linearly from +Δ/2 to −Δ/2, where Δ is the
   body's ground displacement over one stance period at the commanded
@@ -41,8 +41,9 @@ Joint order is `quadruped_kinematics.JOINT_ORDER`, the same list as
 - **Body shift** (`walk`): the body is moved toward the centroid of the feet
   in stance, low-passed. With one foot in the air that puts the centre of
   mass inside the support triangle instead of on its edge.
-- **Trot** pairs FL+RR and FR+RL. Duty 0.7 gives short swings with four-foot
-  support in between. A duty-0.5 flight trot tips over on its diagonal under
+- **Trot** pairs FL+RR and FR+RL. Duty 0.6 leaves four-foot support between
+  swings and keeps peak joint speed near 7 rad/s at 0.2 m/s (0.7 needs 11;
+  the ST3215 does 4.72). Changing the period barely affects it. A duty-0.5 flight trot tips over on its diagonal under
   position control (see the tuning notes in `gait.py`).
 
 ## Parameters (`config/gait_params.yaml`)
@@ -56,7 +57,7 @@ Joint order is `quadruped_kinematics.JOINT_ORDER`, the same list as
 | `body_height` | 0.16 m | base_link above ground (matches the URDF `stand_height`) |
 | `body_x`, `body_y`, `body_roll`, `body_pitch`, `body_yaw` | 0 | Static body pose over the feet |
 | `foot_x_offset`, `foot_y_offset` | 0 | Move the neutral footholds fore/aft or wider |
-| `max_vx`, `max_vy`, `max_wz` | 0.4, 0.25, 1.2 | Command clamps |
+| `max_vx`, `max_vy`, `max_wz` | 0.2, 0.25, 1.2 | Command clamps |
 | `linear_accel`, `angular_accel` | 0.6, 2.5 | Ramp limits |
 | `cmd_vel_timeout` | 0.5 s | Stop if `/cmd_vel` goes stale |
 | `crouch_height`, `stand_up_duration` | 0.09 m, 1.0 s | Start-up ramp from crouch to stand |
@@ -91,13 +92,20 @@ stand-up → walking → stand.
 
 ## Validation in Gazebo (headless, flat ground, ground-truth pose)
 
-| Test | Result |
-|---|---|
-| Trot forward 0.2 m/s, 7 s | 1.33 m, heading drift +6°, roll/pitch < 2°, body z within 1 mm |
-| Trot forward 0.3 m/s | 1.53 m in 6.2 s, heading drift −7° |
-| Trot turn 0.8 rad/s | 0.805 rad/s measured, roll/pitch < 1.5° |
-| Trot strafe 0.15 m/s | 0.98 m in 6.5 s, 2° body motion |
-| Walk forward 0.2 m/s (capped to ~0.17 by step length) | 1.53 m, heading −2° |
-| Leg odometry vs ground truth | turn 0.805 vs 0.805 rad/s; strafe 0.148 vs 0.15 m/s; forward trot 0.155 vs 0.184 m/s (swing feet skid slightly at touchdown) |
+ST3215 joint limits (2.94 N·m, 4.72 rad/s), ZED 2i rig, `body_x` −0.011.
+Mean of 3 runs, 5 s each.
+
+| Command | Measured | Max roll/pitch |
+|---|---|---|
+| Trot forward 0.2 m/s | 0.196 m/s | 2.3° |
+| Trot backward 0.2 m/s | 0.197 m/s | 2.4° |
+| Trot strafe 0.15 m/s | 0.159 m/s, heading drift 14° | 2.8° |
+| Trot turn 0.8 rad/s | 0.843 rad/s | 2.8° |
+| Trot turn 1.2 rad/s | 1.279 rad/s | 3.6° |
+| Trot forward 0.2 m/s + turn 0.8 rad/s | 0.172 m/s, 0.823 rad/s | 6.4° |
+| Walk forward 0.2 m/s (capped by step length) | 0.125 m/s | 4.6° |
+
+The test world was `quadruped_world.sdf` without its step, ramp and box: the
+step is 0.3 m in front of the spawn and trips the robot.
 
 Reproduce with `gazebo.launch.py headless:=true` and `localization_mode:=ground_truth`.
