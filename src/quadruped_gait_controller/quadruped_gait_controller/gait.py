@@ -40,18 +40,21 @@ from quadruped_kinematics.geometry import LEGS
 # Per-gait defaults, tuned in headless Gazebo on the Spot Micro model (flat
 # ground, position control through gz_ros2_control's velocity loop):
 #
-#   trot  0.4 s cycle, duty 0.7: 0.12 s swings with 4-foot support in between.
-#         Walks straight at 0.2–0.3 m/s with <2° roll/pitch and turns at the
-#         commanded rate. Duty 0.5 (a true flight trot) tips the body on its
+#   trot  0.4 s cycle, duty 0.6: 0.16 s swings with 4-foot support in between.
+#         Tuned for the ST3215's 4.72 rad/s: the swing has to cover the stride
+#         in (1 - duty) of the cycle, so duty sets the peak joint speed (0.7
+#         needs 11 rad/s at 0.2 m/s, 0.6 needs 7). The period does not: a
+#         longer cycle lengthens the stride as well. Forward speed peaks at a
+#         command of ~0.2 m/s and falls beyond it. Duty 0.5 (a true flight trot) tips the body on its
 #         diagonal support and falls within seconds under position control.
-#   walk  1.0 s cycle, duty 0.75: one foot in the air at a time, body shifted
+#   walk  1.4 s cycle, duty 0.75: one foot in the air at a time, body shifted
 #         80 % of the way into the support triangle (Spot Micro's body-shift
 #         phases). Statically stable and slow; turning is sloppy.
 #
 # `swing_start` is each leg's swing onset as a fraction of the cycle.
 GAIT_LIBRARY: dict[str, dict] = {
     'trot': {
-        'duty': 0.7,
+        'duty': 0.6,
         'period': 0.4,
         'clearance': 0.02,
         'body_shift_gain': 0.0,
@@ -60,8 +63,8 @@ GAIT_LIBRARY: dict[str, dict] = {
     },
     'walk': {
         'duty': 0.75,
-        'period': 1.0,
-        'clearance': 0.03,
+        'period': 1.4,
+        'clearance': 0.02,
         'body_shift_gain': 0.8,
         'body_shift_tau': 0.08,
         'swing_start': {'RL': 0.0, 'FL': 0.25, 'RR': 0.5, 'FR': 0.75},
@@ -87,7 +90,7 @@ def bezier_swing(s: float, half_stride: float, clearance: float) -> tuple[float,
 @dataclass
 class GaitParams:
     period: float = 0.4            # s per full cycle
-    duty: float = 0.7              # stance fraction of the cycle
+    duty: float = 0.6              # stance fraction of the cycle
     swing_start: dict[str, float] = field(
         default_factory=lambda: dict(GAIT_LIBRARY['trot']['swing_start']))
     clearance: float = 0.02        # m swing height

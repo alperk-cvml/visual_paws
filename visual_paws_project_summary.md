@@ -179,14 +179,14 @@ Single source of truth for Spot Micro geometry (`SPOT_MICRO`): hip pivots 0.186 
 
 | `gait_type` | Cycle | Duty | Swing | Body shift | Use |
 |---|---|---|---|---|---|
-| `trot` (default) | 0.4 s | 0.70 | 0.12 s, 20 mm lift | off | Everyday locomotion, 0.2–0.3 m/s |
-| `walk` | 1.0 s | 0.75 | 0.25 s, 30 mm lift | into the support triangle | Slow, statically stable crawl |
+| `trot` (default) | 0.4 s | 0.60 | 0.16 s, 20 mm lift | off | Everyday locomotion, up to 0.2 m/s |
+| `walk` | 1.4 s | 0.75 | 0.35 s, 20 mm lift | into the support triangle | Slow, statically stable crawl |
 
 - **Stance:** each foot sweeps linearly by the body's ground displacement at that foot (`v + ω × r`), so yaw becomes tangential strides. All legs share one scale factor when any stride exceeds `max_step_length` (0.10 m), so a turn stays a turn.
 - **Swing:** 11th-order Bézier curve (Hyun et al. 2014, the MIT Cheetah / spot_mini_mini curve), tangent to the ground at both ends for soft touchdown.
 - **Stopping:** a zero command finishes the current cycle before the robot holds a static stand.
-- **Limits:** clamps `max_vx/vy/wz` = 0.4 m/s, 0.25 m/s, 1.2 rad/s; acceleration ramps 0.6 m/s², 2.5 rad/s². All tuning is ROS parameters (`config/gait_params.yaml`); per-gait defaults live in `GAIT_LIBRARY`.
-- **Validated** headless in Gazebo: straight at 0.2–0.3 m/s with <2° roll/pitch, turns at the commanded rate. A duty-0.5 flight trot tips over under position control and should not be revisited.
+- **Limits:** clamps `max_vx/vy/wz` = 0.2 m/s, 0.25 m/s, 1.2 rad/s; acceleration ramps 0.6 m/s², 2.5 rad/s². All tuning is ROS parameters (`config/gait_params.yaml`); per-gait defaults live in `GAIT_LIBRARY`.
+- **Validated** headless in Gazebo: straight at 0.2 m/s with <2.5° roll/pitch (ST3215 limits), turns at the commanded rate. A duty-0.5 flight trot tips over under position control and should not be revisited.
 
 **Phase 3 upgrade path:** Replace with an Isaac Lab RL policy exported to TensorRT. The policy receives `/cmd_vel` + `/elevation_map`. NVIDIA provides a documented Jetson Orin transfer path for this.
 
@@ -312,7 +312,7 @@ Synchronizes RGB and depth (ApproximateTime) and runs ORB-SLAM3 tracking with Me
 | `time_steps` | 56 | Horizon steps |
 | `model_dt` | 0.05 s | 2.8 s horizon |
 | `motion_model` | `DiffDrive` | Should be `Omni` for lateral quadruped motion |
-| `vx_max` / `vx_min` | 0.5 / −0.35 m/s | Above the gait controller's 0.4 m/s clamp |
+| `vx_max` / `vx_min` | 0.5 / −0.35 m/s | Above the gait controller's 0.2 m/s clamp |
 | `vy_max` | 0.0 | Set 0.5 (≤ gait's 0.25 clamp in practice) when switching to Omni |
 | `wz_max` | 1.9 rad/s | Above the gait controller's 1.2 rad/s clamp |
 | `temperature` | 0.3 | MPPI smoothing |

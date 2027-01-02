@@ -324,8 +324,8 @@ Spot Micro Bézier-swing gait with whole-body inverse kinematics from `quadruped
 
 | `gait_type` | Cycle | Duty | Notes |
 |---|---|---|---|
-| `trot` (default) | 0.4 s | 0.70 | FL+RR / FR+RL pairs, 20 mm lift, four-foot support between 0.12 s swings |
-| `walk` | 1.0 s | 0.75 | One foot in the air at a time (RL, FL, RR, FR); body shifted into the support triangle |
+| `trot` (default) | 0.4 s | 0.60 | FL+RR / FR+RL pairs, 20 mm lift, four-foot support between 0.16 s swings |
+| `walk` | 1.4 s | 0.75 | One foot in the air at a time (RL, FL, RR, FR); body shifted into the support triangle |
 
 ### Foot trajectories
 
@@ -338,9 +338,10 @@ Spot Micro Bézier-swing gait with whole-body inverse kinematics from `quadruped
 
 ### Velocity handling
 
-- Subscribes to `/cmd_vel` (`geometry_msgs/Twist`), clamps (0.4 m/s forward, 0.25 m/s
+- Subscribes to `/cmd_vel` (`geometry_msgs/Twist`), clamps (0.2 m/s forward, 0.25 m/s
   lateral, 1.2 rad/s yaw), ramps, and stops if no command arrives within 0.5 s
-- `max_step_length` (0.10 m of foot travel per stance) is the real speed ceiling. When any
+- `max_step_length` (0.10 m of foot travel per stance) caps the `walk` at about 0.1 m/s commanded;
+  the trot is limited by servo speed and the 0.2 m/s clamp. When any
   leg's stride exceeds it, **every** leg is scaled by the same factor — which keeps a turn
   a turn rather than distorting its shape
 - A zero command finishes the current cycle so all feet return to neutral, then holds the stand

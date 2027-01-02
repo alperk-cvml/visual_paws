@@ -69,7 +69,7 @@ class GaitNode(Node):
         d('cmd_vel_topic', '/cmd_vel')
         d('control_rate', 100.0)          # Hz
         d('cmd_vel_timeout', 0.5)         # s; stale command → stop
-        d('max_vx', 0.4)                  # m/s
+        d('max_vx', 0.2)                  # m/s
         d('max_vy', 0.25)                 # m/s
         d('max_wz', 1.2)                  # rad/s
         d('linear_accel', 0.6)            # m/s²

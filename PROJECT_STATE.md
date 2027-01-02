@@ -87,7 +87,7 @@
 
 ### 4.5 Kinematics & Locomotion (`src/quadruped_kinematics/`, `src/quadruped_gait_controller/`, `src/quadruped_test_controller/`)
 - `quadruped_kinematics`: Pure-numpy Spot Micro geometry (`SPOT_MICRO`), closed-form leg IK/FK/Jacobian, whole-body IK, and `JOINT_ORDER` contract. Tested directly against `quadruped.urdf.xacro`.
-- `quadruped_gait_controller`: 100 Hz Bézier-swing `trot` (0.4 s cycle, duty 0.70, 20 mm lift; default) and `walk` (1.0 s crawl, duty 0.75, 30 mm lift, CoM shift). Publishes joint commands only. `GAIT_BODY_X=-0.011` compensates for the 229 g ZED 2i on the head.
+- `quadruped_gait_controller`: 100 Hz Bézier-swing `trot` (0.4 s cycle, duty 0.60, 20 mm lift; default) and `walk` (1.4 s crawl, duty 0.75, 20 mm lift, CoM shift). Publishes joint commands only. `GAIT_BODY_X=-0.011` compensates for the 229 g ZED 2i on the head.
 - `quadruped_test_controller`: Keyboard teleop (`W/A/S/D`, `Q/E`) in tmux.
 - `src/mechdog_gazebo/` holds legacy URDF files.
 
