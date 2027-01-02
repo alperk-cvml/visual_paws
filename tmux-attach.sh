@@ -23,6 +23,7 @@ CONTAINERS=(
   localization
   lidar_odometry
   nav2_mppi_navigation
+  mission_planner
   quadruped_gait_controller
   quadruped_leg_odometry
   ground_plane_estimation
