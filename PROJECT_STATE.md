@@ -80,7 +80,7 @@
 
 ### 4.4 Planning & Control (`src/nav2_mppi_navigation/`)
 - Integrated and running on the stereo sim (`docker-compose-stereo-sim-nav.yaml`).
-- **MPPI:** 1800 rollouts, 56 steps × 0.05 s (2.8 s horizon), `open_loop: true` (avoids lag-induced speed pinning), velocity/acceleration limits matched to the gait (`vx_max: 0.3`, `vx_min: -0.2`, `wz_max: 1.0`, `ax_max: 0.6`, `az_max: 2.5`), `odom_topic` and `pointcloud_topic` parameterized at launch.
+- **MPPI:** 1800 rollouts, 56 steps × 0.05 s (2.8 s horizon), `open_loop: true` (avoids lag-induced speed pinning), velocity/acceleration limits matched to the gait (`vx_max: 0.2`, `vx_min: -0.2`, `wz_max: 1.0`, `ax_max: 0.6`, `az_max: 2.5`), `odom_topic` and `pointcloud_topic` parameterized at launch.
 - **Costmaps:** Local 4×4 m and global 15×15 m rolling windows at 0.05 m resolution, `trinary_costmap: false` (preserves graded traversability costs), footprint `0.40 × 0.30 m`, inflation radius `0.55 m`.
 - **Collision monitor:** Active in command chain (`velocity_smoother → collision_monitor → /cmd_vel`) with a `0.46 × 0.36 m` stop box filtering the live depth point cloud (`z ∈ [-0.11, 0.5]` m in `base_link`).
 - **Open items:** Motion model is still `DiffDrive` (`vy_max: 0.0`) rather than `Omni`; global planner is `NavfnPlanner` rather than `SmacPlannerLattice`; QGroundControl/MAVLink bridge is planned.

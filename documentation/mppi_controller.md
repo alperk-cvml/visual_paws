@@ -76,8 +76,8 @@ This also requires the gait controller to accept non-zero `cmd_vel.linear.y` com
 
 | Limit | Value |
 |---|---|
-| `vx_max` | 0.5 m/s |
-| `vx_min` | −0.35 m/s |
+| `vx_max` | 0.2 m/s |
+| `vx_min` | −0.2 m/s |
 | `vy_max` | 0.0 m/s (DiffDrive) |
 | `wz_max` | 1.9 rad/s |
 | `ax_max` / `ax_min` | ±3.0 m/s² |

@@ -312,7 +312,7 @@ Synchronizes RGB and depth (ApproximateTime) and runs ORB-SLAM3 tracking with Me
 | `time_steps` | 56 | Horizon steps |
 | `model_dt` | 0.05 s | 2.8 s horizon |
 | `motion_model` | `DiffDrive` | Should be `Omni` for lateral quadruped motion |
-| `vx_max` / `vx_min` | 0.5 / −0.35 m/s | Above the gait controller's 0.2 m/s clamp |
+| `vx_max` / `vx_min` | 0.2 / −0.2 m/s | Same as the gait controller's 0.2 m/s clamp |
 | `vy_max` | 0.0 | Set 0.5 (≤ gait's 0.25 clamp in practice) when switching to Omni |
 | `wz_max` | 1.9 rad/s | Above the gait controller's 1.2 rad/s clamp |
 | `temperature` | 0.3 | MPPI smoothing |

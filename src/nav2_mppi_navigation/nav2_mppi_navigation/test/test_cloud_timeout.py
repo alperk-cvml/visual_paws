@@ -22,7 +22,7 @@ from sensor_msgs.msg import PointCloud2, PointField          # noqa: E402
 from tf2_ros import TransformBroadcaster                     # noqa: E402
 
 PARAMS = Path(__file__).parents[1] / 'config' / 'nav2_mppi_params.yaml'
-SPEED = 0.3   # m/s, vx_max of the planner
+SPEED = 0.2   # m/s, vx_max of the planner
 
 
 def _params(path):
