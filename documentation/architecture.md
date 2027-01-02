@@ -118,7 +118,7 @@ The robot is a **Spot Micro** (open-source KDY0532 / mike4192 geometry), defined
 - **Body**: 0.20 m × 0.09 m × 0.06 m chassis plus head and tail, 1.3 kg; 2.82 kg total
 - **Hip pivots**: 0.186 m apart fore/aft, 0.078 m apart left/right
 - **Legs**: 4 legs × 3 joints = 12 DOF total; all four knees point backward (Spot configuration)
-- **Servos**: 3.4 N·m stall, 7 rad/s (35 kg·cm hobby-servo class), tracked in Gazebo by
+- **Servos**: 2.94 N·m stall, 4.72 rad/s (ST3215, 12 V version), tracked in Gazebo by
   `gz_ros2_control`'s velocity loop (`position_proportional_gain` in `config/ros2_control.yaml`)
 
 ### Joint Layout (per leg)

@@ -370,7 +370,7 @@ Next test bench after Gazebo: the same depth models and scale probes on pre-reco
 - Upper leg: 107.5mm, 0.16 kg
 - Lower leg: 130mm, 0.05 kg
 - Foot sphere: 15mm radius, 0.02 kg
-- Servo limits: 3.4 N·m, 7 rad/s
+- Servo limits: 2.94 N·m, 4.72 rad/s (ST3215, 12 V version)
 
 **Joints:** 12 total (hip_roll, hip_pitch, knee per leg). All controlled via `position_controllers/JointGroupPositionController` through `ros2_control`. Link lengths are tested against `quadruped_kinematics`.
 
